@@ -45,7 +45,6 @@ module rv10k_riscv_rvv_core #(
   output logic                    mem_req_valid,
   output logic                    mem_req_we,
   output logic [VLEN_BITS-1:0]    mem_req_wdata,
-  output logic [15:0]             mem_req_wstrb,
   input  logic                    mem_req_ready,
   input  logic [VLEN_BITS-1:0]    mem_rsp_rdata,
   input  logic                    mem_rsp_valid,
@@ -193,7 +192,6 @@ module rv10k_riscv_rvv_core #(
   logic [VLEN_BITS-1:0] l1_rdata;
   logic [4:0]           l1_rd_out;
   logic                 l1_rvalid, l1_store_done, l1_ready, l1_rsp_err;
-  wire                  mem_timeout_fault = (state_q == CU_WAIT_MEM) && !l1_rsp_err && !l1_rvalid && !l1_store_done && (mem_wait_cnt_q == 9'(XS100_MEM_TIMEOUT_CYCLES - 1));
   logic                 latched_load_is_vec;
   logic [3:0]           latched_load_word_idx;
 
@@ -208,8 +206,6 @@ module rv10k_riscv_rvv_core #(
     .core_req_we    (is_store),
     .core_req_rd    (rd),
     .core_req_wdata ((funct3 == 3'b110) ? vs2_forwarded : {16{rs2_val}}),
-    .core_req_wstrb ((funct3 == 3'b110) ? 16'hFFFF : (16'h0001 << lsu_addr[6:3])),
-    .core_req_abort (mem_timeout_fault),
     .core_req_ready (l1_ready),
     .core_rsp_rdata (l1_rdata),
     .core_rsp_rd    (l1_rd_out),
@@ -220,7 +216,6 @@ module rv10k_riscv_rvv_core #(
     .mem_req_valid  (mem_req_valid),
     .mem_req_we     (mem_req_we),
     .mem_req_wdata  (mem_req_wdata),
-    .mem_req_wstrb  (mem_req_wstrb),
     .mem_req_ready  (mem_req_ready),
     .mem_rsp_rdata  (mem_rsp_rdata),
     .mem_rsp_valid  (mem_rsp_valid),

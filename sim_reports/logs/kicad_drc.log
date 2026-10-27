@@ -4,4 +4,4 @@ Exit Code: 2
 kicad-cli pcb drc pcb_cad/boards/pcb_node_01_eth100g_ref.kicad_pcb
 --- STDERR ---
 make: kicad-cli: No such file or directory
-make: *** [Makefile:127: kicad-drc] Error 127
+make: *** [Makefile:126: kicad-drc] Error 127

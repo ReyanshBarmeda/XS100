@@ -1,23 +1,18 @@
 // =============================================================================
 // File: rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv
-// Project: XS100 Compute & Accelerator Platform (formerly X10000 / RV10K-340G)
 // Description: 1,024-bit HBM3E 12-Hi Memory Controller (34 GB Usable + 2 GB Inline ECC)
-//              Features:
-//                1. Backing memory storage (`mem_array` + `ecc_array`) with
-//                   technology-portable SRAM inference attributes (`ram_style = "ultra"`).
-//                2. Sub-line 16-doubleword write-strobe (`req_wstrb[15:0]`) support so
-//                   64-bit scalar stores (`SD`) update only the addressed 64-bit word
-//                   without clobbering adjacent doublewords in the 128-byte line, while
-//                   recomputing inline SEC-DED ECC over the merged 1,024-bit line.
-//                3. Propagates transaction ID (`req_id -> rsp_id`) for multi-core routing.
-//                4. True SEC-DED syndrome check, single-bit error correction
+//              Repaired:
+//                1. Implements real backing memory storage (`mem_array` + `ecc_array`)
+//                   so writes store data and reads return the actual stored 1,024-bit line
+//                   (fixes Defect #5 where reads returned `req_wdata ^ calc_ecc`).
+//                2. Propagates transaction ID (`req_id -> rsp_id`) for multi-core routing.
+//                3. Implements true SEC-DED syndrome check, single-bit error correction
 //                   (`ecc_single_bit_corrected`), double-bit fault detection
 //                   (`ecc_double_bit_fault`), and out-of-range address error (`addr_error`).
 // =============================================================================
 `timescale 1ns / 1ps
 module rv10k_hbm3e_36gb_ctrl_ecc #(
-  parameter int SIM_MEM_LINES       = 4096, // 4,096 x 128B = 512 KB fast-indexed backing store
-  parameter bit USE_HARD_MACRO_STUB = 1'b0
+  parameter int SIM_MEM_LINES = 4096 // 4,096 x 128B = 512 KB fast-indexed simulation backing store
 ) (
   input  logic          clk_hbm_2300m,
   input  logic          rst_n,
@@ -26,7 +21,6 @@ module rv10k_hbm3e_36gb_ctrl_ecc #(
   input  logic          req_we,
   input  logic [9:0]    req_id,
   input  logic [1023:0] req_wdata,
-  input  logic [15:0]   req_wstrb = 16'hFFFF,
   input  logic [1:0]    inject_ecc_error, // 00=none, 01=1-bit flip (SEC), 10=2-bit flip (DED)
   output logic [1023:0] rsp_rdata,
   output logic [9:0]    rsp_id,
@@ -38,10 +32,10 @@ module rv10k_hbm3e_36gb_ctrl_ecc #(
   output logic          ecc_single_bit_corrected,
   output logic          ecc_double_bit_fault
 );
-  (* ram_style = "ultra", syn_ramstyle = "block_ram" *) logic [1023:0] mem_array [0:SIM_MEM_LINES-1];
-  (* ram_style = "block", syn_ramstyle = "block_ram" *) logic [63:0]   ecc_array [0:SIM_MEM_LINES-1];
+  logic [1023:0] mem_array [0:SIM_MEM_LINES-1];
+  logic [63:0]   ecc_array [0:SIM_MEM_LINES-1];
 
-  wire [11:0] line_idx        = req_offset_addr[18:7]; // 128-byte (1,024-bit) cacheline index
+  wire [11:0] line_idx = req_offset_addr[18:7]; // 128-byte (1,024-bit) cacheline index
   wire        in_usable_range = (req_offset_addr < 36'h8_8000_0000);
 
   function automatic logic [63:0] compute_secded(input logic [1023:0] data);
@@ -76,21 +70,14 @@ module rv10k_hbm3e_36gb_ctrl_ecc #(
           addr_error <= 1'b1;
           rsp_id     <= req_id;
           rsp_rdata  <= '0;
-          rsp_valid  <= 1'b1;
+          rsp_valid  <= ~req_we;
         end else begin
           phy_row_col_addr    <= req_offset_addr;
           phy_ecc_region_addr <= 36'h8_8000_0000 + (req_offset_addr >> 4);
           if (req_we) begin
-            logic [1023:0] merged_line;
-            merged_line = mem_array[line_idx];
-            for (int w = 0; w < 16; w++) begin
-              if (req_wstrb[w]) begin
-                merged_line[w*64 +: 64] = req_wdata[w*64 +: 64];
-              end
-            end
-            mem_array[line_idx] <= merged_line;
-            ecc_array[line_idx] <= compute_secded(merged_line);
-            inline_ecc_code     <= compute_secded(merged_line);
+            mem_array[line_idx] <= req_wdata;
+            ecc_array[line_idx] <= compute_secded(req_wdata);
+            inline_ecc_code     <= compute_secded(req_wdata);
           end else begin
             logic [1023:0] raw_line;
             raw_line        = mem_array[line_idx];

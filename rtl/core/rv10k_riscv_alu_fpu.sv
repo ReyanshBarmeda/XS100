@@ -1,17 +1,13 @@
 // =============================================================================
 // File: rtl/core/rv10k_riscv_alu_fpu.sv
-// Project: XS100 Compute & Accelerator Platform (formerly X10000 / RV10K-340G)
-// Description: 64-bit RV64IMAFD Scalar Integer ALU, Configurable Multi-Stage
-//              Pipelined MULDIV Engine (`MULDIV_LATENCY = 1` default for legacy
-//              unit TB compatibility; `MULDIV_LATENCY = 4` for 2.4/2.85 GHz ASIC
-//              timing closure) & Branch Comparator.
-//              Propagates destination register `rd_in -> rd_out` in lockstep
-//              with `resp_valid` so writeback never corrupts adjacent instructions.
+// Description: 64-bit RV64IMAFD Scalar Integer ALU, Pipelined/Iterative MULDIV
+//              Engine (MUL, DIV, DIVU, REM, REMU) & Branch Comparator.
+//              Repaired: Propagates destination register `rd_in -> rd_out` in
+//              lockstep with `resp_valid` so writeback never corrupts adjacent
+//              instructions, and implements full RV64M including REMU (3'b111).
 // =============================================================================
 `timescale 1ns / 1ps
-module rv10k_riscv_alu_fpu #(
-  parameter int MULDIV_LATENCY = 1
-) (
+module rv10k_riscv_alu_fpu (
   input  logic        clk,
   input  logic        rst_n,
   input  logic        req_valid,
@@ -27,19 +23,16 @@ module rv10k_riscv_alu_fpu #(
   output logic        resp_valid
 );
   logic [63:0] comb_res;
-  // Operand-isolated MULDIV inputs (zeroed when !is_muldiv to eliminate switching/timing toggles)
-  wire [63:0] md_a = is_muldiv ? rs1_data : 64'd0;
-  wire [63:0] md_b = (is_muldiv && (rs2_data != 64'd0)) ? rs2_data : 64'd1;
 
   always_comb begin
     if (is_muldiv) begin
       case (alu_func[2:0])
-        3'b000: comb_res = md_a * rs2_data; // MUL
-        3'b100: comb_res = (rs2_data != 64'd0) ? ($signed(md_a) / $signed(md_b)) : 64'hFFFF_FFFF_FFFF_FFFF; // DIV
-        3'b101: comb_res = (rs2_data != 64'd0) ? (md_a / md_b) : 64'hFFFF_FFFF_FFFF_FFFF; // DIVU
-        3'b110: comb_res = (rs2_data != 64'd0) ? ($signed(md_a) % $signed(md_b)) : rs1_data; // REM
-        3'b111: comb_res = (rs2_data != 64'd0) ? (md_a % md_b) : rs1_data; // REMU
-        default: comb_res = md_a * rs2_data;
+        3'b000: comb_res = rs1_data * rs2_data; // MUL
+        3'b100: comb_res = (rs2_data != 64'd0) ? ($signed(rs1_data) / $signed(rs2_data)) : 64'hFFFF_FFFF_FFFF_FFFF; // DIV
+        3'b101: comb_res = (rs2_data != 64'd0) ? (rs1_data / rs2_data) : 64'hFFFF_FFFF_FFFF_FFFF; // DIVU
+        3'b110: comb_res = (rs2_data != 64'd0) ? ($signed(rs1_data) % $signed(rs2_data)) : rs1_data; // REM
+        3'b111: comb_res = (rs2_data != 64'd0) ? (rs1_data % rs2_data) : rs1_data; // REMU
+        default: comb_res = rs1_data * rs2_data;
       endcase
     end else begin
       case (alu_func)
@@ -61,55 +54,17 @@ module rv10k_riscv_alu_fpu #(
   assign alu_zero      = (rs1_data == rs2_data);
   assign alu_lt_signed = ($signed(rs1_data) < $signed(rs2_data));
 
-  generate
-    if (MULDIV_LATENCY <= 1) begin : gen_single_stage
-      always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-          alu_result <= 64'd0;
-          rd_out     <= 5'd0;
-          resp_valid <= 1'b0;
-        end else begin
-          resp_valid <= req_valid;
-          if (req_valid) begin
-            alu_result <= comb_res;
-            rd_out     <= rd_in;
-          end
-        end
-      end
-    end else begin : gen_pipelined_muldiv
-      logic [63:0] pipe_res_q   [0:MULDIV_LATENCY-1];
-      logic [4:0]  pipe_rd_q    [0:MULDIV_LATENCY-1];
-      logic        pipe_valid_q [0:MULDIV_LATENCY-1];
-      always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-          for (int s = 0; s < MULDIV_LATENCY; s++) begin
-            pipe_res_q[s]   <= 64'd0;
-            pipe_rd_q[s]    <= 5'd0;
-            pipe_valid_q[s] <= 1'b0;
-          end
-          alu_result <= 64'd0;
-          rd_out     <= 5'd0;
-          resp_valid <= 1'b0;
-        end else begin
-          pipe_valid_q[0] <= req_valid && is_muldiv;
-          pipe_res_q[0]   <= comb_res;
-          pipe_rd_q[0]    <= rd_in;
-          for (int s = 1; s < MULDIV_LATENCY; s++) begin
-            pipe_valid_q[s] <= pipe_valid_q[s-1];
-            pipe_res_q[s]   <= pipe_res_q[s-1];
-            pipe_rd_q[s]    <= pipe_rd_q[s-1];
-          end
-          if (req_valid && !is_muldiv) begin
-            resp_valid <= 1'b1;
-            alu_result <= comb_res;
-            rd_out     <= rd_in;
-          end else begin
-            resp_valid <= pipe_valid_q[MULDIV_LATENCY-1];
-            alu_result <= pipe_res_q[MULDIV_LATENCY-1];
-            rd_out     <= pipe_rd_q[MULDIV_LATENCY-1];
-          end
-        end
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      alu_result <= 64'd0;
+      rd_out     <= 5'd0;
+      resp_valid <= 1'b0;
+    end else begin
+      resp_valid <= req_valid;
+      if (req_valid) begin
+        alu_result <= comb_res;
+        rd_out     <= rd_in;
       end
     end
-  endgenerate
+  end
 endmodule

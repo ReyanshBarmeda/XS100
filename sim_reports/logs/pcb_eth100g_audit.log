@@ -2,7 +2,7 @@ $ python3 sim_reports/x10000_pcb_eth100g_audit.py
 Exit Code: 0
 --- STDOUT ---
 ========================================================================
-  XS100 PHASE 7 STATIC S-EXPRESSION & GEOMETRIC PCB DRC AUDIT
+  XS100 PHASE 7 STATIC S-EXPRESSION PCB AUDIT (pcb_node_01_eth100g_ref.kicad_pcb)
 ========================================================================
   Baseline Boards Preserved : 10 / 10 (pcb_node_01..10.kicad_pcb untouched)
   Reference Board Evaluated : pcb_node_01_eth100g_ref.kicad_pcb
@@ -10,9 +10,7 @@ Exit Code: 0
   Added 100GbE Components   : J_ETH_QSFP28, U2_ETH_CDR, U3_CLK_156M25, U6_BUCK_3V3
   Total Component Pads      : 306
   100GbE Diff-Pair Nets     : 64 nets (100 Ohm +/- 5%, 0.088mm width, L3/L14)
-  Routed Trace Segments     : 64 segments (100% net coverage, >=0.080mm rule OK)
-  Return-Path Stitching Vias: 32 vias (0.45mm pad / 0.20mm drill)
-  Power/Ground Copper Zones : 4 planes (GND, VDD_CORE_0V75, VDDQ_HBM_1V1, VDD_ETH_3V3)
-  Sandbox Geometric DRC     : PASS (0 clearance/width/unrouted violations)
+  Routed Trace Segments     : 16 segments (0 dangling S-expr nets)
+  Static S-Expr Audit       : PASS
   KiCad CLI DRC Binary      : BLOCKED (kicad-cli binary not installed in sandbox)
 ========================================================================

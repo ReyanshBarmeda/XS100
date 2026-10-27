@@ -35,7 +35,6 @@ module rv10k_250core_tile_cluster #(
   output logic                  cluster_noc_req_we,
   output logic [7:0]            cluster_noc_req_id,
   output logic [VLEN_BITS-1:0]  cluster_noc_req_wdata,
-  output logic [15:0]           cluster_noc_req_wstrb,
   input  logic                  cluster_noc_req_ready,
   input  logic [VLEN_BITS-1:0]  cluster_noc_rsp_rdata,
   input  logic [7:0]            cluster_noc_rsp_id,
@@ -45,8 +44,7 @@ module rv10k_250core_tile_cluster #(
   input  logic [ADDR_WIDTH-1:0] snoop_addr,
   input  logic                  snoop_valid,
   output logic                  snoop_any_ack,
-  output logic [31:0]           cluster_active_fpu_lanes,
-  output logic                  cluster_any_exception
+  output logic [31:0]           cluster_active_fpu_lanes
 );
   logic [ADDR_WIDTH-1:0]   core_pc        [0:ACTIVE_CORES-1];
   logic                    core_imem_req  [0:ACTIVE_CORES-1];
@@ -54,7 +52,6 @@ module rv10k_250core_tile_cluster #(
   logic                    core_req_valid [0:ACTIVE_CORES-1];
   logic                    core_req_we    [0:ACTIVE_CORES-1];
   logic [VLEN_BITS-1:0]    core_req_wdata [0:ACTIVE_CORES-1];
-  logic [15:0]             core_req_wstrb [0:ACTIVE_CORES-1];
   logic                    core_req_ready [0:ACTIVE_CORES-1];
   logic                    core_rsp_valid [0:ACTIVE_CORES-1];
   logic                    core_rsp_err   [0:ACTIVE_CORES-1];
@@ -68,59 +65,23 @@ module rv10k_250core_tile_cluster #(
   wire all_at_barrier     = &(core_barrier | core_done);
   assign cluster_all_done = (&core_done);
 
-  // Built-in Kernel Instruction ROM:
-  //   - PC 0x00 (words 0..13) : Kernel 0 — Default Multi-Core SIMT Vector Add + ECALL Barrier
-  //   - PC 0x40 (words 16..21): Kernel 1 — Sub-line 64b Scalar LD (offsets 24 & 40), L1 Hit, ADD, FENCE Barrier
-  //   - PC 0x60 (words 24..35): Kernel 2 — Concurrent Cross-Board Remote (Even Cores -> Node 1) & Local (Odd Cores -> Node 0) Read/Write
-  //   - PC 0xA0 (words 40..42): Kernel 3 — Uncached Vector Load from 0x700 (Line 14) for SEC/DED/Watchdog Fault Tests
-  //   - PC 0xB0 (words 44..47): Kernel 4 — Out-of-Bounds Global Address (>= 340 GB = 40'h55_0000_0000) Trap Test
+  // Built-in Default Kernel Instruction ROM (Vector Add: C[tid] = A[tid] + B[tid])
   function automatic logic [31:0] fetch_kernel_rom(input logic [ADDR_WIDTH-1:0] pc);
     case (pc[7:2])
-      // Kernel 0 (0x00): Default Multi-Core SIMT Vector Add
-      6'd0:  fetch_kernel_rom = 32'hF140_20F3; // csrr x1, mhartid
-      6'd1:  fetch_kernel_rom = 32'h0070_9113; // slli x2, x1, 7 (128B stride per CU)
-      6'd2:  fetch_kernel_rom = 32'h1000_0193; // addi x3, x0, 0x100 (Base A: lines 2..5)
-      6'd3:  fetch_kernel_rom = 32'h3000_0213; // addi x4, x0, 0x300 (Base B: lines 6..9, non-overlapping)
-      6'd4:  fetch_kernel_rom = 32'h5000_0293; // addi x5, x0, 0x500 (Base C: lines 10..13, non-overlapping)
-      6'd5:  fetch_kernel_rom = 32'h0021_81B3; // add  x3, x3, x2
-      6'd6:  fetch_kernel_rom = 32'h0022_0233; // add  x4, x4, x2
-      6'd7:  fetch_kernel_rom = 32'h0022_82B3; // add  x5, x5, x2
-      6'd8:  fetch_kernel_rom = 32'h0001_E083; // vle32.v v1, (x3)
-      6'd9:  fetch_kernel_rom = 32'h0002_6103; // vle32.v v2, (x4)
-      6'd10: fetch_kernel_rom = 32'h0220_81D7; // vadd.vv v3, v1, v2
-      6'd11: fetch_kernel_rom = 32'h0000_0073; // ecall (workgroup barrier sync)
-      6'd12: fetch_kernel_rom = 32'h0032_E023; // vse32.v v3, (x5)
-      6'd13: fetch_kernel_rom = 32'h0010_0073; // ebreak (kernel_done = 1)
-      // Kernel 1 (0x40): Sub-line 64b Scalar LD (dword 3 & dword 5), 1-Cycle L1 Hit, RAW ADD, Sub-line SD (dword 2) & FENCE
-      6'd16: fetch_kernel_rom = 32'h6000_0193; // addi x3, x0, 0x600 (Line 12 base)
-      6'd17: fetch_kernel_rom = 32'h0181_B303; // ld   x6, 24(x3) (addr 0x618 -> dword idx 3, cold miss + refill)
-      6'd18: fetch_kernel_rom = 32'h0281_B383; // ld   x7, 40(x3) (addr 0x628 -> dword idx 5, 1-cycle L1 hit)
-      6'd19: fetch_kernel_rom = 32'h0073_0433; // add  x8, x6, x7
-      6'd20: fetch_kernel_rom = 32'h0081_B823; // sd   x8, 16(x3) (addr 0x610 -> dword idx 2 ONLY; preserves dwords 0..1, 3..15)
-      6'd21: fetch_kernel_rom = 32'h0FF0_000F; // fence (workgroup & memory ordering barrier)
-      6'd22: fetch_kernel_rom = 32'h0010_0073; // ebreak
-      // Kernel 2 (0x60): Concurrent Remote Cross-Board (Even Cores -> Node 1) & Local (Odd Cores -> Node 0) Read/Write
-      6'd24: fetch_kernel_rom = 32'hF140_20F3; // csrr x1, mhartid
-      6'd25: fetch_kernel_rom = 32'h0010_F093; // andi x1, x1, 1 (0 for even cores, 1 for odd cores)
-      6'd26: fetch_kernel_rom = 32'h0010_0113; // addi x2, x0, 1
-      6'd27: fetch_kernel_rom = 32'h4011_0133; // sub  x2, x2, x1 (1 for even cores -> Node 1; 0 for odd cores -> Node 0)
-      6'd28: fetch_kernel_rom = 32'h0110_0193; // addi x3, x0, 17 (0x11)
-      6'd29: fetch_kernel_rom = 32'h01F1_9193; // slli x3, x3, 31 (40'h08_8000_0000 = 34 GB Node 1 base)
-      6'd30: fetch_kernel_rom = 32'h0221_81B3; // mul  x3, x3, x2 (Even: 40'h08_8000_0000; Odd: 40'h00_0000_0000)
-      6'd31: fetch_kernel_rom = 32'h2801_8213; // addi x4, x3, 0x280 (Line 5 on target node)
-      6'd32: fetch_kernel_rom = 32'h0002_6203; // vle32.v v4, (x4) (Concurrent Remote + Local Read)
-      6'd33: fetch_kernel_rom = 32'h3801_8293; // addi x5, x3, 0x380 (Line 7 on target node)
-      6'd34: fetch_kernel_rom = 32'h0042_E023; // vse32.v v4, (x5) (Concurrent Remote + Local Store)
-      6'd35: fetch_kernel_rom = 32'h0010_0073; // ebreak
-      // Kernel 3 (0xA0): Uncached Load from 0x700 (Line 14) for SEC / DED / Watchdog Tests
-      6'd40: fetch_kernel_rom = 32'h7000_0193; // addi x3, x0, 0x700 (Line 14)
-      6'd41: fetch_kernel_rom = 32'h0001_E283; // vle32.v v5, (x3)
-      6'd42: fetch_kernel_rom = 32'h0010_0073; // ebreak
-      // Kernel 4 (0xB0): Out-of-Bounds Global Address (>= 340 GB = 40'h55_0000_0000) Trap Test
-      6'd44: fetch_kernel_rom = 32'h0550_0193; // addi x3, x0, 85 (0x55)
-      6'd45: fetch_kernel_rom = 32'h0201_9193; // slli x3, x3, 32 (40'h55_0000_0000 = 340 GB boundary)
-      6'd46: fetch_kernel_rom = 32'h0001_E303; // vle32.v v6, (x3) -> triggers OOB exception_flag
-      6'd47: fetch_kernel_rom = 32'h0010_0073; // ebreak
+      6'd0: fetch_kernel_rom = 32'hF140_20F3; // csrr x1, mhartid
+      6'd1: fetch_kernel_rom = 32'h0070_9113; // slli x2, x1, 7 (128B stride per CU)
+      6'd2: fetch_kernel_rom = 32'h1000_0193; // addi x3, x0, 0x100 (Base A: lines 2..5)
+      6'd3: fetch_kernel_rom = 32'h3000_0213; // addi x4, x0, 0x300 (Base B: lines 6..9, non-overlapping)
+      6'd4: fetch_kernel_rom = 32'h5000_0293; // addi x5, x0, 0x500 (Base C: lines 10..13, non-overlapping)
+      6'd5: fetch_kernel_rom = 32'h0021_81B3; // add  x3, x3, x2
+      6'd6: fetch_kernel_rom = 32'h0022_0233; // add  x4, x4, x2
+      6'd7: fetch_kernel_rom = 32'h0022_82B3; // add  x5, x5, x2
+      6'd8: fetch_kernel_rom = 32'h0001_E083; // vle32.v v1, (x3)
+      6'd9: fetch_kernel_rom = 32'h0002_6103; // vle32.v v2, (x4)
+      6'd10:fetch_kernel_rom = 32'h0220_81D7; // vadd.vv v3, v1, v2
+      6'd11:fetch_kernel_rom = 32'h0000_0073; // ecall (workgroup barrier sync)
+      6'd12:fetch_kernel_rom = 32'h0032_E023; // vse32.v v3, (x5)
+      6'd13:fetch_kernel_rom = 32'h0010_0073; // ebreak (kernel_done = 1)
       default: fetch_kernel_rom = 32'h0010_0073;
     endcase
   endfunction
@@ -154,7 +115,6 @@ module rv10k_250core_tile_cluster #(
         .mem_req_valid   (core_req_valid[c]),
         .mem_req_we      (core_req_we[c]),
         .mem_req_wdata   (core_req_wdata[c]),
-        .mem_req_wstrb   (core_req_wstrb[c]),
         .mem_req_ready   (core_req_ready[c]),
         .mem_rsp_rdata   (cluster_noc_rsp_rdata),
         .mem_rsp_valid   (core_rsp_valid[c]),
@@ -195,7 +155,6 @@ module rv10k_250core_tile_cluster #(
   assign cluster_noc_req_we    = grant_found ? core_req_we[grant_idx]    : 1'b0;
   assign cluster_noc_req_id    = grant_found ? grant_idx                 : 8'd0;
   assign cluster_noc_req_wdata = grant_found ? core_req_wdata[grant_idx] : '0;
-  assign cluster_noc_req_wstrb = grant_found ? core_req_wstrb[grant_idx] : 16'hFFFF;
 
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
@@ -209,6 +168,5 @@ module rv10k_250core_tile_cluster #(
     end
   end
 
-  assign snoop_any_ack         = |core_snoop_ack;
-  assign cluster_any_exception = |core_exc;
+  assign snoop_any_ack = |core_snoop_ack;
 endmodule

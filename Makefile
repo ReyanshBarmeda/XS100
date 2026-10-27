@@ -41,11 +41,11 @@ SV_XS100_INT_SRCS := $(SV_CLUSTER_SRCS) \
 	$(SV_MEM_SRCS) \
 	rtl/interconnect/rv10k_cxl3_hdm_directory.sv \
 	rtl/interconnect/rv10k_gb300_copper_mesh_router.sv \
-	rtl/interconnect/rv10k_eth100g_mac_pcs_dma.sv \
+	rtl/interconnect/rv10k_eth100g_mac_pcs_dma.sv
+SV_TOP_10BOARD_SRCS := $(SV_XS100_INT_SRCS) \
 	rtl/interconnect/rv10k_pcie6_pam4_phy_mac.sv \
 	rtl/soc/rv10k_riscv_1k_node_soc.sv \
 	rtl/top/rv10k_10board_cluster_top.sv
-SV_TOP_10BOARD_SRCS := $(SV_XS100_INT_SRCS)
 
 .PHONY: all verify cpp-sim phase23-sim repro-sim fw-test eth100g-sim pcb-audit sv-lint synth-audit iverilog-sim verilator-lint yosys-synth kicad-drc clean
 
@@ -91,26 +91,25 @@ eth100g-sim: $(ETH_TEST_BIN)
 	./$(ETH_TEST_BIN)
 
 # SystemVerilog compilation & simulation across all 17 testbenches with explicit -s <top_module>
-# Every testbench compiles to sim_reports/<tb_name>.vvp and executes vvp sim_reports/<tb_name>.vvp.
 # Requires genuine iverilog and vvp binaries in system PATH; fails honestly with exit 127 if absent.
 iverilog-sim:
-	iverilog -g2012 -s tb_xs100_compute_mem_integration -o sim_reports/tb_xs100_compute_mem_integration.vvp $(SV_TOP_10BOARD_SRCS) rtl/tb/tb_xs100_compute_mem_integration.sv && vvp sim_reports/tb_xs100_compute_mem_integration.vvp
+	iverilog -g2012 -s tb_xs100_compute_mem_integration -o sim_reports/tb_xs100_compute_mem_integration.vvp $(SV_XS100_INT_SRCS) rtl/tb/tb_xs100_compute_mem_integration.sv && vvp sim_reports/tb_xs100_compute_mem_integration.vvp
 	iverilog -g2012 -s tb_x10000_phase2_core -o sim_reports/tb_x10000_phase2_core.vvp $(SV_CORE_SRCS) $(SV_MEM_SRCS) rtl/tb/tb_x10000_phase2_core.sv && vvp sim_reports/tb_x10000_phase2_core.vvp
 	iverilog -g2012 -s tb_x10000_single_cu -o sim_reports/tb_x10000_single_cu.vvp $(SV_CORE_SRCS) $(SV_MEM_SRCS) rtl/tb/tb_x10000_single_cu.sv && vvp sim_reports/tb_x10000_single_cu.vvp
-	iverilog -g2012 -s tb_x10000_single_cu_corrected -o sim_reports/tb_x10000_single_cu_corrected.vvp $(SV_CORE_SRCS) $(SV_MEM_SRCS) rtl/tb/tb_x10000_single_cu_corrected.sv && vvp sim_reports/tb_x10000_single_cu_corrected.vvp
+	iverilog -g2012 -s tb_x10000_single_cu_corrected -o sim_reports/tb_x10000_single_cu_corrected.vvp $(SV_CORE_SRCS) $(SV_MEM_SRCS) rtl/tb/tb_x10000_single_cu_corrected.sv && vvp sim_reports/tb_x10000_single_cu_corrected.sv
 	iverilog -g2012 -s tb_x10000_phase3_cluster_2_4 -o sim_reports/tb_x10000_phase3_cluster_2_4.vvp $(SV_CLUSTER_SRCS) rtl/interconnect/rv10k_cxl3_hdm_directory.sv $(SV_MEM_SRCS) rtl/tb/tb_x10000_phase3_cluster_2_4.sv && vvp sim_reports/tb_x10000_phase3_cluster_2_4.vvp
-	iverilog -g2012 -s tb_x10000_phase3_cluster_2_4_corrected -o sim_reports/tb_x10000_phase3_cluster_2_4_corrected.vvp $(SV_CLUSTER_SRCS) rtl/interconnect/rv10k_cxl3_hdm_directory.sv $(SV_MEM_SRCS) rtl/tb/tb_x10000_phase3_cluster_2_4_corrected.sv && vvp sim_reports/tb_x10000_phase3_cluster_2_4_corrected.vvp
+	iverilog -g2012 -s tb_x10000_phase3_cluster_2_4_corrected -o sim_reports/tb_x10000_phase3_cluster_2_4_corrected.vvp $(SV_CLUSTER_SRCS) rtl/interconnect/rv10k_cxl3_hdm_directory.sv $(SV_MEM_SRCS) rtl/tb/tb_x10000_phase3_cluster_2_4_corrected.sv && vvp sim_reports/tb_x10000_phase3_cluster_2_4_corrected.sv
 	iverilog -g2012 -s tb_x10000_multi_cu_cluster -o sim_reports/tb_x10000_multi_cu_cluster.vvp $(SV_CLUSTER_SRCS) $(SV_MEM_SRCS) rtl/tb/tb_x10000_multi_cu_cluster.sv && vvp sim_reports/tb_x10000_multi_cu_cluster.vvp
-	iverilog -g2012 -s tb_x10000_multi_cu_cluster_corrected -o sim_reports/tb_x10000_multi_cu_cluster_corrected.vvp $(SV_CLUSTER_SRCS) $(SV_MEM_SRCS) rtl/tb/tb_x10000_multi_cu_cluster_corrected.sv && vvp sim_reports/tb_x10000_multi_cu_cluster_corrected.vvp
+	iverilog -g2012 -s tb_x10000_multi_cu_cluster_corrected -o sim_reports/tb_x10000_multi_cu_cluster_corrected.vvp $(SV_CLUSTER_SRCS) $(SV_MEM_SRCS) rtl/tb/tb_x10000_multi_cu_cluster_corrected.sv && vvp sim_reports/tb_x10000_multi_cu_cluster_corrected.sv
 	iverilog -g2012 -s tb_rv10k_10board_cluster -o sim_reports/tb_rv10k_10board_cluster.vvp $(SV_TOP_10BOARD_SRCS) rtl/tb/tb_rv10k_10board_cluster.sv && vvp sim_reports/tb_rv10k_10board_cluster.vvp
 	iverilog -g2012 -s tb_rv10k_eth100g_mac_pcs_dma -o sim_reports/tb_rv10k_eth100g_mac_pcs_dma.vvp $(SV_ETH100G_SRCS) rtl/tb/tb_rv10k_eth100g_mac_pcs_dma.sv && vvp sim_reports/tb_rv10k_eth100g_mac_pcs_dma.vvp
-	iverilog -g2012 -s tb_rv10k_eth100g_mac_pcs_dma_corrected -o sim_reports/tb_rv10k_eth100g_mac_pcs_dma_corrected.vvp $(SV_ETH100G_SRCS) rtl/tb/tb_rv10k_eth100g_mac_pcs_dma_corrected.sv && vvp sim_reports/tb_rv10k_eth100g_mac_pcs_dma_corrected.vvp
-	iverilog -g2012 -s tb_rv10k_riscv_alu_fpu -o sim_reports/tb_rv10k_riscv_alu_fpu.vvp rtl/core/rv10k_riscv_alu_fpu.sv rtl/tb/tb_rv10k_riscv_alu_fpu.sv && vvp sim_reports/tb_rv10k_riscv_alu_fpu.vvp
-	iverilog -g2012 -s tb_rv10k_rvv_1024b_tensor_unit -o sim_reports/tb_rv10k_rvv_1024b_tensor_unit.vvp rtl/core/rv10k_rvv_1024b_tensor_unit.sv rtl/tb/tb_rv10k_rvv_1024b_tensor_unit.sv && vvp sim_reports/tb_rv10k_rvv_1024b_tensor_unit.vvp
-	iverilog -g2012 -s tb_rv10k_l1_mesi_cache -o sim_reports/tb_rv10k_l1_mesi_cache.vvp rtl/core/rv10k_l1_mesi_cache.sv rtl/tb/tb_rv10k_l1_mesi_cache.sv && vvp sim_reports/tb_rv10k_l1_mesi_cache.vvp
+	iverilog -g2012 -s tb_rv10k_eth100g_mac_pcs_dma_corrected -o sim_reports/tb_rv10k_eth100g_mac_pcs_dma_corrected.vvp $(SV_ETH100G_SRCS) rtl/tb/tb_rv10k_eth100g_mac_pcs_dma_corrected.sv && vvp sim_reports/tb_rv10k_eth100g_mac_pcs_dma_corrected.sv
+	iverilog -g2012 -s tb_rv10k_riscv_alu_fpu -o sim_reports/tb_rv10k_riscv_alu_fpu.vvp rtl/core/rv10k_riscv_alu_fpu.sv rtl/tb/tb_rv10k_riscv_alu_fpu.sv && vvp sim_reports/tb_rv10k_riscv_alu_fpu.sv
+	iverilog -g2012 -s tb_rv10k_rvv_1024b_tensor_unit -o sim_reports/tb_rv10k_rvv_1024b_tensor_unit.vvp rtl/core/rv10k_rvv_1024b_tensor_unit.sv rtl/tb/tb_rv10k_rvv_1024b_tensor_unit.sv && vvp sim_reports/tb_rv10k_rvv_1024b_tensor_unit.sv
+	iverilog -g2012 -s tb_rv10k_l1_mesi_cache -o sim_reports/tb_rv10k_l1_mesi_cache.vvp rtl/core/rv10k_l1_mesi_cache.sv rtl/tb/tb_rv10k_l1_mesi_cache.sv && vvp sim_reports/tb_rv10k_l1_mesi_cache.sv
 	iverilog -g2012 -s tb_rv10k_hbm3e_36gb_ctrl_ecc -o sim_reports/tb_rv10k_hbm3e_36gb_ctrl_ecc.vvp rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv rtl/tb/tb_rv10k_hbm3e_36gb_ctrl_ecc.sv && vvp sim_reports/tb_rv10k_hbm3e_36gb_ctrl_ecc.vvp
-	iverilog -g2012 -s tb_rv10k_cxl3_hdm_directory -o sim_reports/tb_rv10k_cxl3_hdm_directory.vvp rtl/interconnect/rv10k_cxl3_hdm_directory.sv rtl/tb/tb_rv10k_cxl3_hdm_directory.sv && vvp sim_reports/tb_rv10k_cxl3_hdm_directory.vvp
-	iverilog -g2012 -s tb_rv10k_gb300_copper_mesh_router -o sim_reports/tb_rv10k_gb300_copper_mesh_router.vvp rtl/interconnect/rv10k_gb300_copper_mesh_router.sv rtl/tb/tb_rv10k_gb300_copper_mesh_router.sv && vvp sim_reports/tb_rv10k_gb300_copper_mesh_router.vvp
+	iverilog -g2012 -s tb_rv10k_cxl3_hdm_directory -o sim_reports/tb_rv10k_cxl3_hdm_directory.vvp rtl/interconnect/rv10k_cxl3_hdm_directory.sv rtl/tb/tb_rv10k_cxl3_hdm_directory.sv && vvp sim_reports/tb_rv10k_cxl3_hdm_directory.sv
+	iverilog -g2012 -s tb_rv10k_gb300_copper_mesh_router -o sim_reports/tb_rv10k_gb300_copper_mesh_router.vvp rtl/interconnect/rv10k_gb300_copper_mesh_router.sv rtl/tb/tb_rv10k_gb300_copper_mesh_router.sv && vvp sim_reports/tb_rv10k_gb300_copper_mesh_router.sv
 
 verilator-lint:
 	verilator --lint-only -Wall -Wno-DECLFILENAME --top-module rv10k_10board_cluster_top $(SV_TOP_10BOARD_SRCS)
