@@ -1,0 +1,8 @@
+$ make clean
+Exit Code: 0
+--- STDOUT ---
+make -C firmware_driver clean
+make[1]: Entering directory '/tmp/xs100_work/firmware_driver'
+rm -f *.o rv10k_self_test_bin
+make[1]: Leaving directory '/tmp/xs100_work/firmware_driver'
+rm -f sim_reports/x10000_cycle_accurate_rtl_sim sim_reports/x10000_phase2_3_rtl_verifier sim_reports/reproduce_baseline_defects firmware_driver/rv10k_eth100g_runtime_test sim_reports/*.vvp sim_reports/tb_*.vcd

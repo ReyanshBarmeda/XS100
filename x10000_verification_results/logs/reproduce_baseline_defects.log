@@ -1,0 +1,49 @@
+$ ./sim_reports/reproduce_baseline_defects
+Exit Code: 0
+--- STDOUT ---
+================================================================================
+XS100 (FORMERLY X10000) BASELINE DEFECT REPRODUCTION LOG (C++17 MODEL OF COMMIT #1 RTL)
+================================================================================
+
+[REPRODUCED DEFECT #1] Hardcoded Instruction Broadcast & Dead PC Port:
+  - File/Line: rtl/soc/rv10k_riscv_1k_node_soc.sv:60 & rtl/cluster/rv10k_250core_tile_cluster.sv:46,56-57
+  - Observed : After 16 cycles, pc_q = 0x40 (wired to dead net `unused_pc`),
+               imem_instr_in remained constant 0x020000D7, and VRF v1[lane0] = 0 (all zeros).
+  - Verdict  : CONFIRMED DEFECT (Cores cannot fetch programs or load operands).
+
+[REPRODUCED DEFECT #2] Unpipelined `rd` Writeback Hazard:
+  - File/Line: rtl/core/rv10k_riscv_rvv_core.sv:46, 143-151
+  - Observed : Cycle 0 executed `ADDI x5, x0, 42` (intended rd=x5), followed in Cycle 1 by
+               an instruction with rd=x9. Because `alu_done` is delayed 1 cycle while `rd` is
+               combinational, WB wrote result 42 into x9 (gpr_x[5]=0, gpr_x[9]=42).
+  - Verdict  : CONFIRMED DEFECT (Every pipelined ALU/Vector/Load writes to the wrong register).
+
+[REPRODUCED DEFECT #3] L1 MESI Cache Miss/Refill Priority Bug:
+  - File/Line: rtl/core/rv10k_l1_mesi_cache.sv:46, 71-99
+  - Observed : `core_req_ready` is hardcoded to 1'b1 (Line 46), and `else if (mem_rsp_valid)`
+               (Line 93) is masked whenever `core_req_valid` is high (refill_branch_taken=0).
+               Furthermore, if `core_req_addr` changes, Line 94 writes the refill into the
+               new combinational `req_set`/`req_tag`.
+  - Verdict  : CONFIRMED DEFECT (L1 cache drops refills or corrupts cache sets).
+
+[REPRODUCED DEFECT #4] Blind Free-Running NoC Arbiter Request Drop:
+  - File/Line: rtl/cluster/rv10k_250core_tile_cluster.sv:62, 76-90
+  - Observed : Core 0 pulsed `mem_req_valid` for 1 cycle (because `cluster_noc_req_ready` is
+               hardcoded 1'b1 at rtl/soc/rv10k_riscv_1k_node_soc.sv:65) while `rr_ptr` was 50.
+               Arbiter captured 0 of 1 requests (99.6% drop probability),
+               and responses lack any core ID (`rsp_id`).
+  - Verdict  : CONFIRMED DEFECT (Multi-core memory requests are silently lost).
+
+[REPRODUCED DEFECT #5] Stateless HBM3E Controller Read Corruption:
+  - File/Line: rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv:24-50 (Line 48)
+  - Observed : Wrote 0xdeadbeefcafebabe to HBM3E addr 0x100.
+               On subsequent read, controller returned `req_wdata ^ calc_ecc` = 0x5a5a5a5000000100
+               because no memory array exists in the module.
+  - Verdict  : CONFIRMED DEFECT (HBM3E controller cannot store or return data).
+
+[REPRODUCED DEFECT #6] CXL 3.0 Cross-Board Truncation & Missing Payload:
+  - File/Line: rtl/interconnect/rv10k_cxl3_hdm_directory.sv:58-63 & rv10k_riscv_1k_node_soc.sv:180
+  - Observed : 40-bit remote address 0x880000100 truncated to 16-bit wire 0x102,
+               1024-bit `req_wdata` dropped on remote requests, and no response port exists.
+  - Verdict  : CONFIRMED DEFECT (Cross-board CXL transactions cannot complete).
+================================================================================

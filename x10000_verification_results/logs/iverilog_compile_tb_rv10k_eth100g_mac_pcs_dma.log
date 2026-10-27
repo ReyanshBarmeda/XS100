@@ -1,0 +1,4 @@
+$ iverilog -g2012 -s tb_rv10k_eth100g_mac_pcs_dma -o sim_reports/tb_rv10k_eth100g_mac_pcs_dma.vvp rtl/include/rv10k_pkg.sv rtl/interconnect/rv10k_eth100g_mac_pcs_dma.sv rtl/tb/tb_rv10k_eth100g_mac_pcs_dma.sv
+Exit Code: 127
+--- STDERR ---
+iverilog: command not found in system PATH ([Errno 2] No such file or directory: 'iverilog')

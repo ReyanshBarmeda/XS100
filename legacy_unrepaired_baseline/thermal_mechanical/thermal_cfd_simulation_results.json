@@ -1,0 +1,122 @@
+{
+  "status": "ALL_CHECKS_PASSED",
+  "total_active_riscv_cores": 10000,
+  "total_usable_hbm3e_gb": 340,
+  "total_raw_hbm3e_gb": 360,
+  "aggregate_hbm3e_bw_tbps": 11.8,
+  "cluster_total_power_w": 1250.0,
+  "max_silicon_junction_temp_c": 51.09,
+  "thermal_margin_to_85c_limit_c": 33.91,
+  "nodes": [
+    {
+      "node": "NODE_01",
+      "riscv_cores": "0..999",
+      "usable_hbm3e_gb": 34,
+      "ecc_hbm3e_gb": 2,
+      "addr_range": "0x00000000000 - 0x0087FFFFFFF",
+      "coolant_temp_c": 22.0,
+      "die_junction_temp_c": 48.59,
+      "power_w": 125.0,
+      "cxl_coherency_test": "PASS (MESI Back-Invalidate < 14ns)"
+    },
+    {
+      "node": "NODE_02",
+      "riscv_cores": "1000..1999",
+      "usable_hbm3e_gb": 34,
+      "ecc_hbm3e_gb": 2,
+      "addr_range": "0x00880000000 - 0x010FFFFFFFF",
+      "coolant_temp_c": 22.28,
+      "die_junction_temp_c": 48.87,
+      "power_w": 125.0,
+      "cxl_coherency_test": "PASS (MESI Back-Invalidate < 14ns)"
+    },
+    {
+      "node": "NODE_03",
+      "riscv_cores": "2000..2999",
+      "usable_hbm3e_gb": 34,
+      "ecc_hbm3e_gb": 2,
+      "addr_range": "0x01100000000 - 0x0197FFFFFFF",
+      "coolant_temp_c": 22.56,
+      "die_junction_temp_c": 49.14,
+      "power_w": 125.0,
+      "cxl_coherency_test": "PASS (MESI Back-Invalidate < 14ns)"
+    },
+    {
+      "node": "NODE_04",
+      "riscv_cores": "3000..3999",
+      "usable_hbm3e_gb": 34,
+      "ecc_hbm3e_gb": 2,
+      "addr_range": "0x01980000000 - 0x021FFFFFFFF",
+      "coolant_temp_c": 22.83,
+      "die_junction_temp_c": 49.42,
+      "power_w": 125.0,
+      "cxl_coherency_test": "PASS (MESI Back-Invalidate < 14ns)"
+    },
+    {
+      "node": "NODE_05",
+      "riscv_cores": "4000..4999",
+      "usable_hbm3e_gb": 34,
+      "ecc_hbm3e_gb": 2,
+      "addr_range": "0x02200000000 - 0x02A7FFFFFFF",
+      "coolant_temp_c": 23.11,
+      "die_junction_temp_c": 49.7,
+      "power_w": 125.0,
+      "cxl_coherency_test": "PASS (MESI Back-Invalidate < 14ns)"
+    },
+    {
+      "node": "NODE_06",
+      "riscv_cores": "5000..5999",
+      "usable_hbm3e_gb": 34,
+      "ecc_hbm3e_gb": 2,
+      "addr_range": "0x02A80000000 - 0x032FFFFFFFF",
+      "coolant_temp_c": 23.39,
+      "die_junction_temp_c": 49.98,
+      "power_w": 125.0,
+      "cxl_coherency_test": "PASS (MESI Back-Invalidate < 14ns)"
+    },
+    {
+      "node": "NODE_07",
+      "riscv_cores": "6000..6999",
+      "usable_hbm3e_gb": 34,
+      "ecc_hbm3e_gb": 2,
+      "addr_range": "0x03300000000 - 0x03B7FFFFFFF",
+      "coolant_temp_c": 23.67,
+      "die_junction_temp_c": 50.25,
+      "power_w": 125.0,
+      "cxl_coherency_test": "PASS (MESI Back-Invalidate < 14ns)"
+    },
+    {
+      "node": "NODE_08",
+      "riscv_cores": "7000..7999",
+      "usable_hbm3e_gb": 34,
+      "ecc_hbm3e_gb": 2,
+      "addr_range": "0x03B80000000 - 0x043FFFFFFFF",
+      "coolant_temp_c": 23.94,
+      "die_junction_temp_c": 50.53,
+      "power_w": 125.0,
+      "cxl_coherency_test": "PASS (MESI Back-Invalidate < 14ns)"
+    },
+    {
+      "node": "NODE_09",
+      "riscv_cores": "8000..8999",
+      "usable_hbm3e_gb": 34,
+      "ecc_hbm3e_gb": 2,
+      "addr_range": "0x04400000000 - 0x04C7FFFFFFF",
+      "coolant_temp_c": 24.22,
+      "die_junction_temp_c": 50.81,
+      "power_w": 125.0,
+      "cxl_coherency_test": "PASS (MESI Back-Invalidate < 14ns)"
+    },
+    {
+      "node": "NODE_10",
+      "riscv_cores": "9000..9999",
+      "usable_hbm3e_gb": 34,
+      "ecc_hbm3e_gb": 2,
+      "addr_range": "0x04C80000000 - 0x054FFFFFFFF",
+      "coolant_temp_c": 24.5,
+      "die_junction_temp_c": 51.09,
+      "power_w": 125.0,
+      "cxl_coherency_test": "PASS (MESI Back-Invalidate < 14ns)"
+    }
+  ]
+}

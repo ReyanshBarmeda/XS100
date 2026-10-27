@@ -1,0 +1,3 @@
+SystemVerilog RTL Simulation Status: BLOCKED in current VM (iverilog / vvp / verilator not installed; exit code 127).
+All 17 SystemVerilog testbenches (including rtl/tb/tb_xs100_compute_mem_integration.sv instantiating rv10k_10board_cluster_top) are prepared and structurally linted.
+Software Reference Model Status: PASS (see software_model_results.txt — C/C++ models do NOT substitute for RTL simulation).

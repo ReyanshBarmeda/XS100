@@ -1,0 +1,13 @@
+Line_Item,Designator,Manufacturer_Part_Spec,1_Node_Qty,1_Node_Unit_USD,10_Node_Cluster_Qty,10_Node_Cluster_Ext_USD,Category
+Bare 16-Layer 2+N+2 HDI Node PCB,PCB_NODE,Panasonic Megtron 7 + IT-180A Mixed Stackup 240x111mm VIPPO,1,185.00,10,1150.00,Turnkey Node PCBA
+PCB Fab NRE Laser Microvia Setup & TDR,NRE_FAB,One-Time CAM Tooling (Amortized across 10 boards),1,220.00,10,220.00,Turnkey Node PCBA
+GB300-Style C11000 Skived Copper Coldplate,COLD_CU1,Nickel-Plated Microchannel (<0.3mm) Copper + 73 W/mK Liquid Metal TIM,1,195.00,10,1650.00,Turnkey Node PCBA
+PCIe 6.0 / CXL 3.0 x16 Smart DSP Retimer,U2_ARIES6,Astera Labs Aries 6 PT6161LRS 64GT/s PAM4,1,240.00,10,2150.00,Turnkey Node PCBA
+Top-Edge GB300 Copper Cartridge Mesh Conn,J_COPPER_MESH,64GT/s PAM4 Shielded High-Density Twinax Cartridge + Manifold,1,65.00,10,850.00,Turnkey Node PCBA
+10-Phase 90A Dual-DrMOS VRM + PWM + TLVR,U_DRMOS_01..05,5x MPS MP87597/87595 + 1x MP29816 PWM + 10x 150nH TLVR,1,95.00,10,830.00,Turnkey Node PCBA
+PCIe Gen6 Clock Buffer BMC MLCCs & 12V-2x6,U3_U4_PASSIVES,100MHz <35fs Clock Buffer + BMC + 180x 0201 MLCC + 12V-2x6,1,70.00,10,600.00,Turnkey Node PCBA
+Turnkey SMT 3D X-Ray BGA & Helium Leak Test,ASSY_NODE,Reflow Assembly + 0.65mm VIPPO X-Ray + 10-Bar Coldplate Test,1,120.00,10,2400.00,Turnkey Node PCBA
+1x 36 GB 12-Hi HBM3E Stack (34GB Usable),HBM3E_1X,SK Hynix / Samsung 36 GB 12-Hi HBM3E (1.18 TB/s per PCB),1,300.00,10,3000.00,CoWoS-S Silicon
+1000-Core RISC-V RV64GCV Die (210mm2 N3E),DIE_RV1K,4x 250-Core RVV 1.0 + BF16/FP8 Matrix + CXL 3.0 Home Agent,1,180.00,10,1800.00,CoWoS-S Silicon
+Compact TSMC CoWoS-S Interposer & ABF BGA,PKG_COWOS_S,Single-Reticle 450mm2 CoWoS-S Interposer + 38x38mm Substrate,1,320.00,10,3200.00,CoWoS-S Silicon
+Wafer Sort KGD & 125W Package Burn-In,TEST_RV1K,Advantest V93000 Known-Good-Die + Thermal Burn-In,1,180.00,10,1800.00,CoWoS-S Silicon

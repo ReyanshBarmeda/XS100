@@ -1,0 +1,11 @@
+Net_Name,Subsystem,Source_Pin,Dest_Pin_U1_RISCV_BGA,Layer_And_Impedance_Rule,Max_Length_Or_Current
+HOST_CXL_RX_P/N[0:15],Bottom PCIe 6.0 / CXL 3.0,J_PCIE1 (B14..B81),U2_ARIES6 (RX_IN[0:15]),L3 Megtron 7 85Ohm Diff,<= 24.0 mm
+HOST_CXL_TX_P/N[0:15],Bottom PCIe 6.0 / CXL 3.0,U2_ARIES6 (TX_OUT[0:15]),J_PCIE1 (A16..A81),L14 Megtron 7 85Ohm Diff,<= 24.0 mm
+NODE_CXL_RX_P/N[0:15],Retimer to RISC-V SoC,U2_ARIES6 (US_TX[0:15]),U1_RISCV (South_BGA),L3 Megtron 7 L1-L3 uVia,<= 68.0 mm
+NODE_CXL_TX_P/N[0:15],RISC-V SoC to Retimer,U1_RISCV (South_BGA),U2_ARIES6 (US_RX[0:15]),L14 Megtron 7 L16-L14 uVia,<= 68.0 mm
+MESH_COPPER_RX_P/N[0:15],Top GB300 Copper Mesh,J_COPPER_MESH (Top Edge),U1_RISCV (North_BGA),L3 Megtron 7 Direct 85Ohm,<= 26.0 mm
+MESH_COPPER_TX_P/N[0:15],Top GB300 Copper Mesh,U1_RISCV (North_BGA),J_COPPER_MESH (Top Edge),L14 Megtron 7 Direct 85Ohm,<= 26.0 mm
+CLUSTER_SYNC_CLK_P/N,10-Board Phase Sync Clock,J_COPPER_MESH (CLK_P/N),U3_CLKBUF to U1_RISCV,L12 Stripline 85Ohm Guarded,45.0 mm
+VDD_RISCV_CORE_0V78,6-Phase 1000-Core VRM,U_DRMOS_01..03 (SW[1:6]),U1_RISCV (Center 920 Balls),L5/L7 2oz Heavy Cu,180A Cont / 90W
+VDDQ_HBM3E_1V10,2-Phase Single-Stack HBM3E,U_DRMOS_04 (SW[7:8]),U1_RISCV (East HBM Quadrant),L8 2oz Low-Noise Cu,35A Cont (<4mVpp)
+VPP_HBM_1V80_UNCORE,2-Phase HBM VPP & CXL PHY,U_DRMOS_05 (SW[9:10]),U1_RISCV (VPP & SerDes Balls),L8/L10 Split 2oz Cu,25A Cont

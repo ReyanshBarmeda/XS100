@@ -1,0 +1,131 @@
+{
+  "project": "X10000 \u2014 Phase 1 Verification Repair",
+  "project_fully_verified": false,
+  "genuine_hdl_simulator_available": false,
+  "genuine_rtl_simulation_passed": false,
+  "cpp_model_and_structural_lint_passed": true,
+  "results": [
+    {
+      "check": "SystemVerilog Structural Lint & Port/Syntax Check (Python Regex/AST Linter)",
+      "category": "structural_lint",
+      "status": "PASS",
+      "exit_code": 0,
+      "command": "python3 sim_reports/x10000_sv_linter.py",
+      "stdout_tail": [
+        "[LINT PASS] Checked 19 SystemVerilog files (17 active modules verified, 0 structural/port errors).",
+        "[LINT INFO] Deferred module status \u2014 rv10k_eth100g_mac_pcs_dma: NOT IMPLEMENTED (deferred to Phase 5-8 Ethernet migration; no fake placeholder created)"
+      ],
+      "stderr_tail": []
+    },
+    {
+      "check": "Commit #1 Baseline Defect Reproduction (C++ Reference Harness)",
+      "category": "cpp_reference_model",
+      "status": "PASS",
+      "exit_code": 0,
+      "command": "./sim_reports/reproduce_baseline_defects",
+      "stdout_tail": [
+        "  - File/Line: rtl/interconnect/rv10k_cxl3_hdm_directory.sv:58-63 & rv10k_riscv_1k_node_soc.sv:180",
+        "  - Observed : 40-bit remote address 0x880000100 truncated to 16-bit wire 0x102,",
+        "               1024-bit `req_wdata` dropped on remote requests, and no response port exists.",
+        "  - Verdict  : CONFIRMED DEFECT (Cross-board CXL transactions cannot complete).",
+        "================================================================================"
+      ],
+      "stderr_tail": []
+    },
+    {
+      "check": "Phase 1 Repaired C++ Reference Model (Single-CU, 4-CU & 10-Board CXL Model)",
+      "category": "cpp_reference_model",
+      "status": "PASS",
+      "exit_code": 0,
+      "command": "./sim_reports/x10000_cycle_accurate_rtl_sim",
+      "stdout_tail": [
+        "       Hardware L1 MESI Back-Invalidation Snoops = 10/10 (`MESI_S -> MESI_I`)",
+        "",
+        "================================================================================",
+        "ALL 8 RTL SIMULATION & COHERENCY TEST SUITES PASSED (EXIT CODE 0)",
+        "================================================================================"
+      ],
+      "stderr_tail": []
+    },
+    {
+      "check": "Phase 2 & 3 Pre-Fix Defect Reproduction & Post-Fix Verifier (C++ Reference Model)",
+      "category": "cpp_reference_model",
+      "status": "PASS",
+      "exit_code": 0,
+      "command": "./sim_reports/x10000_phase2_3_rtl_verifier",
+      "stdout_tail": [
+        "[CHECK 3] DEFECT-P1-03 (Back-to-back RAW 10 + 5 == 15, got 15):      PASS",
+        "[CHECK 4] DEFECT-P1-04 (CXL 3.0 HDM directory always_comb no break):   PASS",
+        "[CHECK 5] DEFECT-P1-05 (Illegal opcode 0xFFFFFFFF trap assertion):     PASS",
+        "--------------------------------------------------------------------------------",
+        "[RESULT] ALL 5 PHASE 2/3 RTL DEFECT CHECKS PASSED (0 failures)."
+      ],
+      "stderr_tail": []
+    },
+    {
+      "check": "C11 Host Firmware & Hart State Self-Test (Software Model)",
+      "category": "c_software_model",
+      "status": "PASS",
+      "exit_code": 0,
+      "command": "./firmware_driver/rv10k_self_test_bin",
+      "stdout_tail": [
+        "========================================================================",
+        "[EXECUTION SUMMARY] Active PCBs: 10 | Active RISC-V Cores: 10000 (1,000/PCB)",
+        "[EXECUTION SUMMARY] Retired Instructions: 40000 | Tensor BF16 Operations: 640000",
+        "[EXECUTION SUMMARY] CXL 3.0 Cross-Board Flits: 10000 | Inline ECC Verifications: 10000",
+        "[C SELF-TEST] PASS: All 10,000 RISC-V Cores & 10 PCBs Executed Real Instructions Coherently!"
+      ],
+      "stderr_tail": []
+    },
+    {
+      "check": "Verilator SystemVerilog Elaboration & Lint (`verilator`)",
+      "category": "genuine_hdl_tool",
+      "status": "BLOCKED",
+      "exit_code": 2,
+      "reason": "'verilator' binary is not installed in the sandbox environment; genuine HDL/EDA execution was NOT performed.",
+      "reproducible_command": "make verilator-lint"
+    },
+    {
+      "check": "Icarus Verilog Genuine RTL Simulation (`iverilog` / `vvp`)",
+      "category": "genuine_hdl_tool",
+      "status": "BLOCKED",
+      "exit_code": 2,
+      "reason": "'iverilog' binary is not installed in the sandbox environment; genuine HDL/EDA execution was NOT performed.",
+      "reproducible_command": "make iverilog-sim"
+    },
+    {
+      "check": "Yosys RTL Synthesis (`yosys`)",
+      "category": "genuine_hdl_tool",
+      "status": "BLOCKED",
+      "exit_code": 2,
+      "reason": "'yosys' binary is not installed in the sandbox environment; genuine HDL/EDA execution was NOT performed.",
+      "reproducible_command": "make yosys-synth"
+    },
+    {
+      "check": "KiCad CLI PCB DRC (`kicad-cli`)",
+      "category": "pcb_eda_tool",
+      "status": "BLOCKED",
+      "exit_code": 2,
+      "reason": "'kicad-cli' binary is not installed in the sandbox environment; genuine HDL/EDA execution was NOT performed.",
+      "reproducible_command": "make kicad-drc"
+    },
+    {
+      "check": "Genuine SystemVerilog RTL Simulation of Compute Core & 2/4-Core Cluster",
+      "category": "genuine_hdl_simulation",
+      "status": "BLOCKED",
+      "reason": "Testbenches (tb_x10000_phase2_core.sv, tb_x10000_phase3_cluster_2_4.sv) are provided, but no genuine HDL simulator (iverilog, verilator, vcs, xsim) is installed in this container."
+    },
+    {
+      "check": "100 GbE MAC/PCS/DMA RTL & Runtime Migration (Phase 5\u20138 Scope)",
+      "category": "unimplemented_phase",
+      "status": "NOT IMPLEMENTED / BLOCKED",
+      "reason": "rtl/interconnect/rv10k_eth100g_mac_pcs_dma.sv and firmware_driver/rv10k_eth100g_runtime_test.c are absent in baseline; per Phase 1 rules, no placeholder modules were created."
+    },
+    {
+      "check": "Full 10,000-Core RTL Simulation, HBM3E 1.18 TB/s Bandwidth/340 GB Capacity, TSMC N3E Timing Closure, PCB Manufacturability & Physical Hardware",
+      "category": "physical_and_signoff",
+      "status": "NOT VERIFIED",
+      "reason": "No foundry PDK, physical HBM3E PHY, 2,400-ball BGA fanout/3D EM signoff, or physical hardware exists."
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "board": {
+    "design_settings": {
+      "defaults": {
+        "board_outline_line_width": 0.15
+      },
+      "rules": {
+        "min_clearance": 0.09,
+        "min_track_width": 0.104,
+        "min_microvia_diameter": 0.1,
+        "min_microvia_drill": 0.05
+      }
+    },
+    "layer_stackup": "16-Layer 2+N+2 Mixed Panasonic Megtron 7 (L1-L4, L13-L16) + High-Tg FR-4 IT-180A 2oz Cu (L5-L12)"
+  },
+  "meta": {
+    "filename": "rv10k_riscv_node.kicad_pro",
+    "version": 1
+  },
+  "project_name": "RV10K-340G Modular 1,000-Core RISC-V + 36GB HBM3E Node Blade (1 of 10)"
+}

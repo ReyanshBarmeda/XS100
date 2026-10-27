@@ -1,0 +1,8 @@
+X10000 — C++17 & C11 Software Reference Model Results (NOT Actual RTL Simulation)
+=================================================================================
+All 5 host C++17/C11 software-model binaries compiled cleanly (-O3 -Wall -Wextra -Werror) and exited with code 0:
+  1. ./sim_reports/reproduce_baseline_defects      : PASS (exit 0) — C++17 software reproduction of 6 Commit #1 baseline defects
+  2. ./sim_reports/x10000_phase2_3_rtl_verifier    : PASS (exit 0) — C++17 software model & static RTL source inspector (8/8 checks PASS)
+  3. ./sim_reports/x10000_cycle_accurate_rtl_sim   : PASS (exit 0) — C++17 software reference model (8/8 suites PASS; emits VCD from C++ model)
+  4. ./firmware_driver/rv10k_self_test_bin         : PASS (exit 0) — C11 host firmware/driver software model across 10 boards
+  5. ./firmware_driver/rv10k_eth100g_runtime_test  : PASS (exit 0) — C11 100GbE X10K-ETH wire-protocol, CRC-32 NACK, SEC-DED ECC & DMA software model

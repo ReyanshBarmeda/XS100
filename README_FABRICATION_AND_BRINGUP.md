@@ -1,0 +1,15 @@
+# XS100 Compute & Accelerator Platform — Prototyping, Fabrication & Bring-Up Guide
+
+## 1. Platform-Neutral Architecture Overview
+**XS100** (formerly `X10000` / `RV10K-340G`) is organized as a scalable, modular accelerator hierarchy:
+* **Compute Core (`rtl/core/rv10k_riscv_rvv_core.sv` & alias `x10000_gpu_cu.sv`):** 64-bit scalar control unit (`RV64IM` subset) + 32-lane (`1,024-bit`) SIMT integer/fixed-point vector unit (`rv10k_rvv_1024b_tensor_unit.sv`) + `64 KB` direct-mapped L1 data/vector cache (`rv10k_l1_mesi_cache.sv`) with bounded `256`-cycle memory watchdog (`XS100_MEM_TIMEOUT_CYCLES`) and downstream error propagation (`mem_rsp_err`).
+* **Tile Cluster (`rtl/cluster/rv10k_250core_tile_cluster.sv`):** Parameterized `ACTIVE_CORES` (default `250`, configurable to `1..4` for FPGA prototyping and simulation) with a work-conserving round-robin NoC arbiter, unicast response/error routing, and fault-safe workgroup barrier synchronization.
+* **Node SoC (`rtl/soc/rv10k_riscv_1k_node_soc.sv`):** Integrates `RVV_CLUSTERS` (default `4`), an arbitrated L3 cluster-vs-DMA crossbar (`eth_dma_req_ready = !cl_found`), a 10-slice global address directory (`rv10k_cxl3_hdm_directory.sv`), a behavioral HBM3E memory controller (`rv10k_hbm3e_36gb_ctrl_ecc.sv`), a 10-port copper mesh router (`rv10k_gb300_copper_mesh_router.sv`), a packetized `100 GbE` controller (`rv10k_eth100g_mac_pcs_dma.sv`), and a legacy PCIe 6.0 / CXL 3.0 MAC stub (`rv10k_pcie6_pam4_phy_mac.sv`).
+* **Multi-Board Cluster Top (`rtl/top/rv10k_10board_cluster_top.sv`):** Parameterized `NUM_BOARDS` (default `10`), `CLUSTERS_PER_BOARD` (default `4`), and `CORES_PER_CLUSTER` (default `250`).
+
+## 2. Distinguishing Implemented RTL vs. Physical & Vendor IP Dependencies
+* **Implemented in Synthesizable/Behavioral RTL (`rtl/`):** Core FSM, scalar ALU/MULDIV, 32-lane integer/fixed-point vector unit, L1 cache FSM, round-robin cluster and L3 arbiters, 10-slice range decoder, 256-bit `X10K-ETH` (`0x88B5`) frame parser/DMA/CSR FSM, and 512 KB (`4,096 x 1,024-bit`) behavioral memory array with XOR SEC-DED syndrome logic.
+* **Requires Vendor Hard IP / Physical Implementation:**
+  1. **HBM3E DFI 5.0 Controller & PHY:** `rv10k_hbm3e_36gb_ctrl_ecc.sv` is a behavioral SRAM model; physical HBM2E/HBM3E requires vendor HBM IP (e.g., AMD/Xilinx AXI HBM controller on UltraScale+ HBM FPGAs or Synopsys/Cadence HBM3E controller + PHY on CoWoS interposer).
+  2. **100 GbE PCS/PMA & RS(528,514) FEC:** `rv10k_eth100g_mac_pcs_dma.sv` implements the 256-bit internal packet/DMA/CSR layer; physical `4 x 25.78125 GBd` QSFP28 links require FPGA CMAC/GTY transceivers or ASIC 25G/100G SerDes + IEEE 802.3bj Clause 91 RS-FEC hard IP.
+  3. **PCB Layout (`pcb_cad/`):** The KiCad board files (`pcb_node_01..10.kicad_pcb` and `pcb_node_01_eth100g_ref.kicad_pcb`) are structural floorplan and partial routing models (306–354 representative pads out of 2,400 BGA balls) and require full BGA fanout, symbol/footprint libraries, via transitions, and `kicad-cli` DRC/SI sign-off before fabrication.

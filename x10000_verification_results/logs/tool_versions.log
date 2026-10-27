@@ -1,0 +1,26 @@
+================================================================================
+XS100 SANDBOX TOOLCHAIN IDENTITY & VERSION AUDIT (GENUINE SYSTEM PATH ONLY)
+System PATH: /usr/local/bin:/opt/spark/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+================================================================================
+[INSTALLED] gcc        : /usr/bin/gcc -> /usr/bin/x86_64-linux-gnu-gcc-12
+            file       : /usr/bin/x86_64-linux-gnu-gcc-12: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=fe89f8172cfbf6a67124ac062279dd05b6a0aa20, for GNU/Linux 3.2.0, stripped
+            version    : gcc (Debian 12.2.0-14+deb12u1) 12.2.0 (exit 0)
+[INSTALLED] g++        : /usr/bin/g++ -> /usr/bin/x86_64-linux-gnu-g++-12
+            file       : /usr/bin/x86_64-linux-gnu-g++-12: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=499771b073383f5bed7ffdc087ebadbeb27f860d, for GNU/Linux 3.2.0, stripped
+            version    : g++ (Debian 12.2.0-14+deb12u1) 12.2.0 (exit 0)
+[MISSING]   clang      : NOT FOUND in system PATH (exit 127)
+[INSTALLED] python3    : /usr/bin/python3 -> /usr/bin/python3.11
+            file       : /usr/bin/python3.11: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=c561f3aa7232f2bd6ac6d56bd475f1c154a00486, for GNU/Linux 3.2.0, stripped
+            version    : Python 3.11.2 (exit 0)
+[INSTALLED] make       : /usr/bin/make -> /usr/bin/make
+            file       : /usr/bin/make: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=1b41680c21e3f04680cc10e8e6ed07116d6d6d93, for GNU/Linux 3.2.0, stripped
+            version    : GNU Make 4.3 (exit 0)
+[INSTALLED] git        : /usr/bin/git -> /usr/bin/git
+            file       : /usr/bin/git: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=a91136fac508c2f5e175d2f171ba40c017b37072, for GNU/Linux 3.2.0, stripped
+            version    : git version 2.39.5 (exit 0)
+[MISSING]   iverilog   : NOT FOUND in system PATH (exit 127)
+[MISSING]   vvp        : NOT FOUND in system PATH (exit 127)
+[MISSING]   verilator  : NOT FOUND in system PATH (exit 127)
+[MISSING]   yosys      : NOT FOUND in system PATH (exit 127)
+[MISSING]   kicad-cli  : NOT FOUND in system PATH (exit 127)
+================================================================================

@@ -1,0 +1,15 @@
+{
+  "board_designator": "NODE_07",
+  "backplane_slot_index": 6,
+  "hardware_slot_strap_4bit": "4'b0110",
+  "riscv_active_core_ids": "6000..6999",
+  "hbm3e_physical_stack_gb": 36,
+  "hbm3e_usable_slice_gb": 34,
+  "hbm3e_inline_ecc_gb": 2,
+  "global_coherent_base_addr": "0x03300000000",
+  "global_coherent_end_addr": "0x03B7FFFFFFF",
+  "pmbus_bmc_slave_addr": "0x66",
+  "gb300_manifold_zone": "Zone_4",
+  "expected_coolant_inlet_c": 23.68,
+  "expected_full_load_die_c": 50.27
+}

@@ -1,0 +1,23 @@
+$ ./firmware_driver/rv10k_eth100g_runtime_test
+Exit Code: 0
+--- STDOUT ---
+========================================================================
+  X10000 100GbE RUNTIME & X10K-ETH WIRE PROTOCOL VERIFICATION SUITE
+  Transport: IEEE 802.3bj 100GBASE-SR4/CR4 | EtherType: 0x88B5 | RS-FEC
+========================================================================
+[DISCOVERY] NODE_01 | MAC 02:10:00:00:00:01 | 100GbE PCS+RS-FEC LOCKED | Temp: 48.59 C
+[DISCOVERY] NODE_02 | MAC 02:10:00:00:00:02 | 100GbE PCS+RS-FEC LOCKED | Temp: 48.87 C
+[DISCOVERY] NODE_03 | MAC 02:10:00:00:00:03 | 100GbE PCS+RS-FEC LOCKED | Temp: 49.15 C
+[DISCOVERY] NODE_04 | MAC 02:10:00:00:00:04 | 100GbE PCS+RS-FEC LOCKED | Temp: 49.42 C
+[DISCOVERY] NODE_05 | MAC 02:10:00:00:00:05 | 100GbE PCS+RS-FEC LOCKED | Temp: 49.70 C
+[DISCOVERY] NODE_06 | MAC 02:10:00:00:00:06 | 100GbE PCS+RS-FEC LOCKED | Temp: 49.98 C
+[DISCOVERY] NODE_07 | MAC 02:10:00:00:00:07 | 100GbE PCS+RS-FEC LOCKED | Temp: 50.26 C
+[DISCOVERY] NODE_08 | MAC 02:10:00:00:00:08 | 100GbE PCS+RS-FEC LOCKED | Temp: 50.53 C
+[DISCOVERY] NODE_09 | MAC 02:10:00:00:00:09 | 100GbE PCS+RS-FEC LOCKED | Temp: 50.81 C
+[DISCOVERY] NODE_10 | MAC 02:10:00:00:00:0A | 100GbE PCS+RS-FEC LOCKED | Temp: 51.09 C
+[DMA WRITE] 10/10 Boards: 2,560 B written over X10K-ETH with Hamming(72,64) SEC-DED ECC (1 CRC NACK recovered).
+[DISPATCH ] 10/10 Boards: X10K_PKT_KERNEL_LAUNCH_REQ -> X10K_PKT_KERNEL_DONE_IRQ verified across 10,000 cores.
+[DMA READ ] 10/10 Boards: 640 FP32 results read back over 100GbE and matched golden reference bit-exactly.
+========================================================================
+  [PASS] ALL X10000 100GbE RUNTIME & PROTOCOL TESTS PASSED (EXIT 0)
+========================================================================

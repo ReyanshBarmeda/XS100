@@ -1,0 +1,10 @@
+$ ./firmware_driver/rv10k_self_test_bin
+Exit Code: 0
+--- STDOUT ---
+========================================================================
+[XS100 C11 HOST SOFTWARE MODEL] Simulating 10 Boards x 1,000 Hart Structs (NOT RTL/Silicon)
+========================================================================
+[EXECUTION SUMMARY] Active PCBs: 10 | Active RISC-V Cores: 10000 (1,000/PCB)
+[EXECUTION SUMMARY] Retired Instructions: 40000 | Tensor BF16 Operations: 640000
+[EXECUTION SUMMARY] CXL 3.0 Cross-Board Flits: 10000 | Inline ECC Verifications: 10000
+[XS100 C11 MODEL PASS] All 10,000 Simulated Hart Structs & 10 Board Models Completed!

@@ -1,0 +1,5 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "RV10K_BGA")(type "KiCad")(uri "${KIPRJMOD}/footprints/RV10K_BGA.pretty")(options "")(descr "CoWoS-S 0.65mm VIPPO BGA Footprints"))
+  (lib (name "RV10K_Thermal")(type "KiCad")(uri "${KIPRJMOD}/footprints/RV10K_Thermal.pretty")(options "")(descr "GB300 C11000 Copper Coldplate Mounts"))
+)

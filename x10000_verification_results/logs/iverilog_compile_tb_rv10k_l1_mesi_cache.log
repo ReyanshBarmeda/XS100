@@ -1,0 +1,4 @@
+$ iverilog -g2012 -s tb_rv10k_l1_mesi_cache -o sim_reports/tb_rv10k_l1_mesi_cache.vvp rtl/core/rv10k_l1_mesi_cache.sv rtl/tb/tb_rv10k_l1_mesi_cache.sv
+Exit Code: 127
+--- STDERR ---
+iverilog: command not found in system PATH ([Errno 2] No such file or directory: 'iverilog')

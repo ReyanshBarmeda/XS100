@@ -1,0 +1,4 @@
+$ iverilog -g2012 -s tb_rv10k_riscv_alu_fpu -o sim_reports/tb_rv10k_riscv_alu_fpu.vvp rtl/core/rv10k_riscv_alu_fpu.sv rtl/tb/tb_rv10k_riscv_alu_fpu.sv
+Exit Code: 127
+--- STDERR ---
+iverilog: command not found in system PATH ([Errno 2] No such file or directory: 'iverilog')

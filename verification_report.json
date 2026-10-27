@@ -1,0 +1,354 @@
+{
+  "project": "XS100 Compute & Accelerator Platform (formerly X10000 / RV10K-340G) \u2014 Verification Report",
+  "overall_verification_status": "PARTIALLY VERIFIED / HDL BLOCKED: Static Python source/structural audits (3/3) and C/C++ software reference models (5/5) PASSED; Actual SystemVerilog HDL compilation and simulation (0/17 testbenches), Verilator elaboration lint, Yosys gate-level synthesis, and KiCad CLI PCB DRC are BLOCKED because genuine iverilog, vvp, verilator, yosys, and kicad-cli binaries are not installed in this sandbox.",
+  "project_fully_verified": false,
+  "genuine_hdl_simulator_available": false,
+  "genuine_rtl_simulation_passed": false,
+  "cpp_and_c_software_models_passed": true,
+  "static_python_audits_passed": true,
+  "all_checks_passed": false,
+  "zero_blocked_targets": false,
+  "genuine_toolchain_audit": {
+    "gcc": {
+      "installed": true,
+      "path": "/usr/bin/gcc",
+      "realpath": "/usr/bin/x86_64-linux-gnu-gcc-12",
+      "file_identity": "/usr/bin/x86_64-linux-gnu-gcc-12: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=fe89f8172cfbf6a67124ac062279dd05b6a0aa20, for GNU/Linux 3.2.0, stripped",
+      "is_genuine_elf_binary": true,
+      "version": "gcc (Debian 12.2.0-14+deb12u1) 12.2.0",
+      "exit_code": 0
+    },
+    "g++": {
+      "installed": true,
+      "path": "/usr/bin/g++",
+      "realpath": "/usr/bin/x86_64-linux-gnu-g++-12",
+      "file_identity": "/usr/bin/x86_64-linux-gnu-g++-12: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=499771b073383f5bed7ffdc087ebadbeb27f860d, for GNU/Linux 3.2.0, stripped",
+      "is_genuine_elf_binary": true,
+      "version": "g++ (Debian 12.2.0-14+deb12u1) 12.2.0",
+      "exit_code": 0
+    },
+    "clang": {
+      "installed": false,
+      "path": null,
+      "realpath": null,
+      "file_identity": "NOT FOUND IN SYSTEM PATH",
+      "is_genuine_elf_binary": false,
+      "version": null,
+      "exit_code": 127
+    },
+    "python3": {
+      "installed": true,
+      "path": "/usr/bin/python3",
+      "realpath": "/usr/bin/python3.11",
+      "file_identity": "/usr/bin/python3.11: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=c561f3aa7232f2bd6ac6d56bd475f1c154a00486, for GNU/Linux 3.2.0, stripped",
+      "is_genuine_elf_binary": true,
+      "version": "Python 3.11.2",
+      "exit_code": 0
+    },
+    "make": {
+      "installed": true,
+      "path": "/usr/bin/make",
+      "realpath": "/usr/bin/make",
+      "file_identity": "/usr/bin/make: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=1b41680c21e3f04680cc10e8e6ed07116d6d6d93, for GNU/Linux 3.2.0, stripped",
+      "is_genuine_elf_binary": true,
+      "version": "GNU Make 4.3",
+      "exit_code": 0
+    },
+    "git": {
+      "installed": true,
+      "path": "/usr/bin/git",
+      "realpath": "/usr/bin/git",
+      "file_identity": "/usr/bin/git: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=a91136fac508c2f5e175d2f171ba40c017b37072, for GNU/Linux 3.2.0, stripped",
+      "is_genuine_elf_binary": true,
+      "version": "git version 2.39.5",
+      "exit_code": 0
+    },
+    "iverilog": {
+      "installed": false,
+      "path": null,
+      "realpath": null,
+      "file_identity": "NOT FOUND IN SYSTEM PATH",
+      "is_genuine_elf_binary": false,
+      "version": null,
+      "exit_code": 127
+    },
+    "vvp": {
+      "installed": false,
+      "path": null,
+      "realpath": null,
+      "file_identity": "NOT FOUND IN SYSTEM PATH",
+      "is_genuine_elf_binary": false,
+      "version": null,
+      "exit_code": 127
+    },
+    "verilator": {
+      "installed": false,
+      "path": null,
+      "realpath": null,
+      "file_identity": "NOT FOUND IN SYSTEM PATH",
+      "is_genuine_elf_binary": false,
+      "version": null,
+      "exit_code": 127
+    },
+    "yosys": {
+      "installed": false,
+      "path": null,
+      "realpath": null,
+      "file_identity": "NOT FOUND IN SYSTEM PATH",
+      "is_genuine_elf_binary": false,
+      "version": null,
+      "exit_code": 127
+    },
+    "kicad-cli": {
+      "installed": false,
+      "path": null,
+      "realpath": null,
+      "file_identity": "NOT FOUND IN SYSTEM PATH",
+      "is_genuine_elf_binary": false,
+      "version": null,
+      "exit_code": 127
+    }
+  },
+  "repository_counts": {
+    "active_sv_files_total": 32,
+    "active_sv_package_files": 2,
+    "active_sv_design_module_files": 13,
+    "active_sv_testbench_files": 17,
+    "explicit_elaboration_targets_statistically_checked": 20,
+    "sv_testbenches_simulated_with_genuine_hdl_tool": 0,
+    "sv_testbenches_blocked": 17,
+    "cpp_and_c_software_harnesses_passed": 5,
+    "python_static_audits_passed": 3
+  },
+  "results": [
+    {
+      "check": "Python Structural, Port-Binding & Dependency-Closure Linter (Static Text/AST Check)",
+      "category": "static_structural_lint",
+      "actual_rtl_simulation": false,
+      "status": "PASS",
+      "exit_code": 0,
+      "command": "python3 sim_reports/x10000_sv_linter.py",
+      "stdout_tail": [
+        "  - tb_rv10k_riscv_alu_fpu                  :  2 files -> rtl/core/rv10k_riscv_alu_fpu.sv rtl/tb/tb_rv10k_riscv_alu_fpu.sv",
+        "  - tb_rv10k_rvv_1024b_tensor_unit          :  2 files -> rtl/core/rv10k_rvv_1024b_tensor_unit.sv rtl/tb/tb_rv10k_rvv_1024b_tensor_unit.sv",
+        "  - tb_rv10k_l1_mesi_cache                  :  2 files -> rtl/core/rv10k_l1_mesi_cache.sv rtl/tb/tb_rv10k_l1_mesi_cache.sv",
+        "  - tb_rv10k_hbm3e_36gb_ctrl_ecc            :  2 files -> rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv rtl/tb/tb_rv10k_hbm3e_36gb_ctrl_ecc.sv",
+        "  - tb_rv10k_cxl3_hdm_directory             :  2 files -> rtl/interconnect/rv10k_cxl3_hdm_directory.sv rtl/tb/tb_rv10k_cxl3_hdm_directory.sv",
+        "  - tb_rv10k_gb300_copper_mesh_router       :  2 files -> rtl/interconnect/rv10k_gb300_copper_mesh_router.sv rtl/tb/tb_rv10k_gb300_copper_mesh_router.sv"
+      ],
+      "stderr_tail": []
+    },
+    {
+      "check": "Phase 6 Python Static RTL Construct & SRAM Inference Audit (Static Source Check)",
+      "category": "static_synthesis_audit",
+      "actual_rtl_simulation": false,
+      "status": "PASS",
+      "exit_code": 0,
+      "command": "python3 sim_reports/x10000_synth_feasibility_audit.py",
+      "stdout_tail": [
+        "    -> X10K-ETH 256-bit packet/DMA/CSR engine, gated `pcs_sh_lock_cnt_q`, toggle-qualified CDC + Gray-code pointer, `step_crc32`, and PFC XOFF.",
+        "  * rv10k_riscv_1k_node_soc        | Seq FFs:   2187 bits | SRAM Bits:        0 | Static Check: PASS",
+        "    -> Integrates 4x clusters, arbitrated cluster-vs-DMA L3 mux (`eth_dma_req_ready`), distinct `XS100_DMA_MASTER_ID` response routing, and remote mesh completion.",
+        "  * rv10k_10board_cluster_top      | Seq FFs:      0 bits | SRAM Bits:        0 | Static Check: PASS",
+        "    -> Parameterized multi-board top wrapper (`NUM_BOARDS=10`, `CLUSTERS_PER_BOARD=4`, `CORES_PER_CLUSTER=250`).",
+        "========================================================================================"
+      ],
+      "stderr_tail": []
+    },
+    {
+      "check": "Phase 7 Python Static Reference 100GbE PCB S-Expression Netlist Audit (Static Text Check)",
+      "category": "static_pcb_audit",
+      "actual_rtl_simulation": false,
+      "status": "PASS",
+      "exit_code": 0,
+      "command": "python3 sim_reports/x10000_pcb_eth100g_audit.py",
+      "stdout_tail": [
+        "  Total Component Pads      : 306",
+        "  100GbE Diff-Pair Nets     : 64 nets (100 Ohm +/- 5%, 0.088mm width, L3/L14)",
+        "  Routed Trace Segments     : 64 segments (100% net coverage, >=0.080mm rule OK)",
+        "  Return-Path Stitching Vias: 32 vias (0.45mm pad / 0.20mm drill)",
+        "  Power/Ground Copper Zones : 4 planes (GND, VDD_CORE_0V75, VDDQ_HBM_1V1, VDD_ETH_3V3)",
+        "  Sandbox Geometric DRC     : PASS (0 clearance/width/unrouted violations)",
+        "  KiCad CLI DRC Binary      : BLOCKED (kicad-cli binary not installed in sandbox)",
+        "========================================================================"
+      ],
+      "stderr_tail": []
+    },
+    {
+      "check": "Commit #1 Baseline Defect Reproduction Harness (C++17 Software Model)",
+      "category": "cpp_software_model",
+      "actual_rtl_simulation": false,
+      "status": "PASS",
+      "exit_code": 0,
+      "command": "./sim_reports/reproduce_baseline_defects",
+      "stdout_tail": [
+        "[REPRODUCED DEFECT #6] CXL 3.0 Cross-Board Truncation & Missing Payload:",
+        "  - File/Line: rtl/interconnect/rv10k_cxl3_hdm_directory.sv:58-63 & rv10k_riscv_1k_node_soc.sv:180",
+        "  - Observed : 40-bit remote address 0x880000100 truncated to 16-bit wire 0x102,",
+        "               1024-bit `req_wdata` dropped on remote requests, and no response port exists.",
+        "  - Verdict  : CONFIRMED DEFECT (Cross-board CXL transactions cannot complete).",
+        "================================================================================"
+      ],
+      "stderr_tail": []
+    },
+    {
+      "check": "Phase 2, 3, 5 & XS100 Defect Reproduction & Post-Fix Verifier (C++17 Software Model & Static Source Check)",
+      "category": "cpp_software_model",
+      "actual_rtl_simulation": false,
+      "status": "PASS",
+      "exit_code": 0,
+      "command": "./sim_reports/x10000_phase2_3_rtl_verifier",
+      "stdout_tail": [
+        "[TEST  2] DEFECT-P1-02 (SRAI -64 >>> 4: legacy=1152921504606846972, fixed=-4): PASS (Reproduced & Fixed)",
+        "[TEST  3] DEFECT-P1-03 (RAW Hazard: legacy=5, fixed=15)    : PASS (Reproduced & Fixed)",
+        "[TEST  4] DEFECT-P1-04 (CXL always_comb without `break;`)   : PASS (Reproduced & Fixed)",
+        "[TEST  5] DEFECT-P1-05 (Illegal Opcode Trap `0xFFFFFFFF`)   : PASS (Reproduced & Fixed)",
+        "[TEST  6] DEFECT-P5-01 (FENCE 0x0FF0000F Barrier Handshake) : PASS (Reproduced & Fixed)",
+        "[TEST  7] DEFECT-P5-02 (4-Core Cluster Non-Overlapping ROM) : PASS (Reproduced & Fixed)",
+        "[TEST  8] ETH100G MAC/PCS/DMA RTL-Mirror & Port Case Check  : PASS",
+        "[TEST  9] DEFECT-XS100-01..03 (DMA/Cluster Arb & Watchdog)  : PASS (Reproduced & Fixed)",
+        "[TEST 10] DEFECT-XS100-04 (Gray-Code CDC & PCS Lock Gating) : PASS (Reproduced & Fixed)",
+        "========================================================================",
+        "  RESULT: ALL 10 XS100 C++ MODEL & STATIC SOURCE CHECKS PASSED (EXIT 0)",
+        "========================================================================"
+      ],
+      "stderr_tail": []
+    },
+    {
+      "check": "Single-CU, 4-CU Cluster & 10-Board CXL Coherency Behavioral Harness (C++17 Software Model)",
+      "category": "cpp_software_model",
+      "actual_rtl_simulation": false,
+      "status": "PASS",
+      "exit_code": 0,
+      "command": "./sim_reports/x10000_cycle_accurate_rtl_sim",
+      "stdout_tail": [
+        "       10/10 Node PCBs (`NODE_01`..`NODE_10`) decoded 34 GB slices (`0x08_8000_0000` B)",
+        "       Cross-Board Copper Mesh Write/Read Flits = 10/10",
+        "       Hardware L1 MESI Back-Invalidation Snoops = 10/10 (`MESI_S -> MESI_I`)",
+        "================================================================================",
+        "ALL 8 C++ SOFTWARE REFERENCE MODEL & COHERENCY SUITES PASSED (EXIT CODE 0)",
+        "================================================================================"
+      ],
+      "stderr_tail": []
+    },
+    {
+      "check": "C11 Host Firmware & Hart State Self-Test (C11 Software Model)",
+      "category": "c_software_model",
+      "actual_rtl_simulation": false,
+      "status": "PASS",
+      "exit_code": 0,
+      "command": "./firmware_driver/rv10k_self_test_bin",
+      "stdout_tail": [
+        "[XS100 C11 HOST SOFTWARE MODEL] Simulating 10 Boards x 1,000 Hart Structs (NOT RTL/Silicon)",
+        "========================================================================",
+        "[EXECUTION SUMMARY] Active PCBs: 10 | Active RISC-V Cores: 10000 (1,000/PCB)",
+        "[EXECUTION SUMMARY] Retired Instructions: 40000 | Tensor BF16 Operations: 640000",
+        "[EXECUTION SUMMARY] CXL 3.0 Cross-Board Flits: 10000 | Inline ECC Verifications: 10000",
+        "[XS100 C11 MODEL PASS] All 10,000 Simulated Hart Structs & 10 Board Models Completed!"
+      ],
+      "stderr_tail": []
+    },
+    {
+      "check": "C11 100GbE X10K-ETH Wire Protocol, CRC-32 NACK, SEC-DED ECC & DMA Runtime Suite (C11 Software Model)",
+      "category": "c_software_model",
+      "actual_rtl_simulation": false,
+      "status": "PASS",
+      "exit_code": 0,
+      "command": "./firmware_driver/rv10k_eth100g_runtime_test",
+      "stdout_tail": [
+        "[DISCOVERY] NODE_09 | MAC 02:10:00:00:00:09 | 100GbE PCS+RS-FEC LOCKED | Temp: 50.81 C",
+        "[DISCOVERY] NODE_10 | MAC 02:10:00:00:00:0A | 100GbE PCS+RS-FEC LOCKED | Temp: 51.09 C",
+        "[DMA WRITE] 10/10 Boards: 2,560 B written over X10K-ETH with Hamming(72,64) SEC-DED ECC (1 CRC NACK recovered).",
+        "[DISPATCH ] 10/10 Boards: X10K_PKT_KERNEL_LAUNCH_REQ -> X10K_PKT_KERNEL_DONE_IRQ verified across 10,000 cores.",
+        "[DMA READ ] 10/10 Boards: 640 FP32 results read back over 100GbE and matched golden reference bit-exactly.",
+        "========================================================================",
+        "  [PASS] ALL X10000 100GbE RUNTIME & PROTOCOL TESTS PASSED (EXIT 0)",
+        "========================================================================"
+      ],
+      "stderr_tail": []
+    },
+    {
+      "check": "Verilator SystemVerilog Elaboration & Lint (`verilator --lint-only`)",
+      "category": "genuine_hdl_tool",
+      "actual_rtl_simulation": false,
+      "status": "BLOCKED",
+      "exit_code": 2,
+      "command": "make verilator-lint",
+      "blocker_reason": "Genuine `verilator` binary is not installed in the sandbox environment and cannot be installed (non-root user, no outbound internet).",
+      "stdout_tail": [
+        "verilator --lint-only -Wall -Wno-DECLFILENAME --top-module rv10k_10board_cluster_top rtl/include/rv10k_pkg.sv rtl/core/rv10k_riscv_alu_fpu.sv rtl/core/rv10k_rvv_1024b_tensor_unit.sv rtl/core/rv10k_l1_mesi_cache.sv rtl/core/rv10k_riscv_rvv_core.sv rtl/cluster/rv10k_250core_tile_cluster.sv rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv rtl/interconnect/rv10k_cxl3_hdm_directory.sv rtl/interconnect/rv10k_gb300_copper_mesh_router.sv rtl/interconnect/rv10k_eth100g_mac_pcs_dma.sv rtl/interconnect/rv10k_pcie6_pam4_phy_mac.sv rtl/soc/rv10k_riscv_1k_node_soc.sv rtl/top/rv10k_10board_cluster_top.sv"
+      ],
+      "stderr_tail": [
+        "make: verilator: No such file or directory",
+        "make: *** [Makefile:116: verilator-lint] Error 127"
+      ]
+    },
+    {
+      "check": "Icarus Verilog SystemVerilog RTL Compilation & Simulation across all 17 Testbenches (`iverilog` / `vvp`)",
+      "category": "genuine_hdl_simulation",
+      "actual_rtl_simulation": false,
+      "status": "BLOCKED",
+      "exit_code": 2,
+      "command": "make iverilog-sim",
+      "testbenches_blocked": [
+        "rtl/tb/tb_rv10k_10board_cluster.sv",
+        "rtl/tb/tb_rv10k_cxl3_hdm_directory.sv",
+        "rtl/tb/tb_rv10k_eth100g_mac_pcs_dma.sv",
+        "rtl/tb/tb_rv10k_eth100g_mac_pcs_dma_corrected.sv",
+        "rtl/tb/tb_rv10k_gb300_copper_mesh_router.sv",
+        "rtl/tb/tb_rv10k_hbm3e_36gb_ctrl_ecc.sv",
+        "rtl/tb/tb_rv10k_l1_mesi_cache.sv",
+        "rtl/tb/tb_rv10k_riscv_alu_fpu.sv",
+        "rtl/tb/tb_rv10k_rvv_1024b_tensor_unit.sv",
+        "rtl/tb/tb_x10000_multi_cu_cluster.sv",
+        "rtl/tb/tb_x10000_multi_cu_cluster_corrected.sv",
+        "rtl/tb/tb_x10000_phase2_core.sv",
+        "rtl/tb/tb_x10000_phase3_cluster_2_4.sv",
+        "rtl/tb/tb_x10000_phase3_cluster_2_4_corrected.sv",
+        "rtl/tb/tb_x10000_single_cu.sv",
+        "rtl/tb/tb_x10000_single_cu_corrected.sv",
+        "rtl/tb/tb_xs100_compute_mem_integration.sv"
+      ],
+      "blocker_reason": "Genuine `iverilog` and `vvp` binaries are not installed in the sandbox environment and cannot be installed (non-root user, no outbound internet).",
+      "stdout_tail": [
+        "iverilog -g2012 -s tb_xs100_compute_mem_integration -o sim_reports/tb_xs100_compute_mem_integration.vvp rtl/include/rv10k_pkg.sv rtl/core/rv10k_riscv_alu_fpu.sv rtl/core/rv10k_rvv_1024b_tensor_unit.sv rtl/core/rv10k_l1_mesi_cache.sv rtl/core/rv10k_riscv_rvv_core.sv rtl/cluster/rv10k_250core_tile_cluster.sv rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv rtl/interconnect/rv10k_cxl3_hdm_directory.sv rtl/interconnect/rv10k_gb300_copper_mesh_router.sv rtl/interconnect/rv10k_eth100g_mac_pcs_dma.sv rtl/interconnect/rv10k_pcie6_pam4_phy_mac.sv rtl/soc/rv10k_riscv_1k_node_soc.sv rtl/top/rv10k_10board_cluster_top.sv rtl/tb/tb_xs100_compute_mem_integration.sv && vvp sim_reports/tb_xs100_compute_mem_integration.vvp"
+      ],
+      "stderr_tail": [
+        "/bin/sh: 1: iverilog: not found",
+        "make: *** [Makefile:97: iverilog-sim] Error 127"
+      ]
+    },
+    {
+      "check": "Yosys RTL Synthesis & Cell Mapping (`yosys`)",
+      "category": "genuine_hdl_tool",
+      "actual_rtl_simulation": false,
+      "status": "BLOCKED",
+      "exit_code": 2,
+      "command": "make yosys-synth",
+      "blocker_reason": "Genuine `yosys` binary is not installed in the sandbox environment and cannot be installed (non-root user, no outbound internet).",
+      "stdout_tail": [
+        "yosys -p \"read_verilog -sv rtl/include/rv10k_pkg.sv rtl/interconnect/rv10k_eth100g_mac_pcs_dma.sv; synth -top rv10k_eth100g_mac_pcs_dma\""
+      ],
+      "stderr_tail": [
+        "/bin/sh: 1: yosys: not found",
+        "make: *** [Makefile:122: yosys-synth] Error 127"
+      ]
+    },
+    {
+      "check": "KiCad CLI Reference PCB Design Rule Check (`kicad-cli pcb drc`)",
+      "category": "pcb_eda_tool",
+      "actual_rtl_simulation": false,
+      "status": "BLOCKED",
+      "exit_code": 2,
+      "command": "make kicad-drc",
+      "blocker_reason": "Genuine `kicad-cli` binary is not installed in the sandbox environment and cannot be installed (non-root user, no outbound internet).",
+      "stdout_tail": [
+        "kicad-cli pcb drc pcb_cad/boards/pcb_node_01_eth100g_ref.kicad_pcb"
+      ],
+      "stderr_tail": [
+        "make: kicad-cli: No such file or directory",
+        "make: *** [Makefile:127: kicad-drc] Error 127"
+      ]
+    }
+  ]
+}

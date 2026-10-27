@@ -1,0 +1,20 @@
+$ ./sim_reports/x10000_phase2_3_rtl_verifier
+Exit Code: 0
+--- STDOUT ---
+========================================================================
+  XS100 PHASE 2, 3, 5 & COMPUTE-TO-MEMORY C++ MODEL VERIFIER
+  (Note: C++ software model + static RTL check; NOT a live SV simulator)
+========================================================================
+[TEST  1] DEFECT-P1-01 (.barrier_wait port case in cluster) : PASS (Repaired)
+[TEST  2] DEFECT-P1-02 (SRAI -64 >>> 4: legacy=1152921504606846972, fixed=-4): PASS (Reproduced & Fixed)
+[TEST  3] DEFECT-P1-03 (RAW Hazard: legacy=5, fixed=15)    : PASS (Reproduced & Fixed)
+[TEST  4] DEFECT-P1-04 (CXL always_comb without `break;`)   : PASS (Reproduced & Fixed)
+[TEST  5] DEFECT-P1-05 (Illegal Opcode Trap `0xFFFFFFFF`)   : PASS (Reproduced & Fixed)
+[TEST  6] DEFECT-P5-01 (FENCE 0x0FF0000F Barrier Handshake) : PASS (Reproduced & Fixed)
+[TEST  7] DEFECT-P5-02 (4-Core Cluster Non-Overlapping ROM) : PASS (Reproduced & Fixed)
+[TEST  8] ETH100G MAC/PCS/DMA RTL-Mirror & Port Case Check  : PASS
+[TEST  9] DEFECT-XS100-01..03 (DMA/Cluster Arb & Watchdog)  : PASS (Reproduced & Fixed)
+[TEST 10] DEFECT-XS100-04 (Gray-Code CDC & PCS Lock Gating) : PASS (Reproduced & Fixed)
+========================================================================
+  RESULT: ALL 10 XS100 C++ MODEL & STATIC SOURCE CHECKS PASSED (EXIT 0)
+========================================================================

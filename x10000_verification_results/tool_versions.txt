@@ -1,0 +1,19 @@
+================================================================================
+X10000 SANDBOX TOOL AVAILABILITY & VERSION AUDIT
+================================================================================
+verilator                | UNAVAILABLE / BLOCKED (exit=127)   | cmd: `verilator --version` -> /bin/sh: 1: verilator: not found
+iverilog                 | UNAVAILABLE / BLOCKED (exit=127)   | cmd: `iverilog -V` -> /bin/sh: 1: iverilog: not found
+vvp                      | UNAVAILABLE / BLOCKED (exit=127)   | cmd: `vvp -V` -> /bin/sh: 1: vvp: not found
+yosys                    | UNAVAILABLE / BLOCKED (exit=127)   | cmd: `yosys -V` -> /bin/sh: 1: yosys: not found
+verible-verilog-lint     | UNAVAILABLE / BLOCKED (exit=127)   | cmd: `verible-verilog-lint --version` -> /bin/sh: 1: verible-verilog-lint: not found
+vcs                      | UNAVAILABLE / BLOCKED (exit=127)   | cmd: `vcs -ID` -> /bin/sh: 1: vcs: not found
+xrun                     | UNAVAILABLE / BLOCKED (exit=127)   | cmd: `xrun -version` -> /bin/sh: 1: xrun: not found
+vsim                     | UNAVAILABLE / BLOCKED (exit=127)   | cmd: `vsim -version` -> /bin/sh: 1: vsim: not found
+kicad-cli                | UNAVAILABLE / BLOCKED (exit=127)   | cmd: `kicad-cli --version` -> /bin/sh: 1: kicad-cli: not found
+python3                  | AVAILABLE (PASS)                   | cmd: `python3 --version` -> Python 3.11.2
+gcc                      | AVAILABLE (PASS)                   | cmd: `gcc --version | head -n 1` -> gcc (Debian 12.2.0-14+deb12u1) 12.2.0
+g++                      | AVAILABLE (PASS)                   | cmd: `g++ --version | head -n 1` -> g++ (Debian 12.2.0-14+deb12u1) 12.2.0
+clang                    | AVAILABLE (PASS)                   | cmd: `clang --version | head -n 1` -> /bin/sh: 1: clang: not found
+clang++                  | AVAILABLE (PASS)                   | cmd: `clang++ --version | head -n 1` -> /bin/sh: 1: clang++: not found
+make                     | AVAILABLE (PASS)                   | cmd: `make --version | head -n 1` -> GNU Make 4.3
+apt-get-install-check    | UNAVAILABLE / BLOCKED (exit=100)   | cmd: `apt-get update` -> Reading package lists... | E: Could not open lock file /var/lib/apt/lists/lock - open (13: Permission denied) | E: Unable to lock directory /var/lib/apt/lists/

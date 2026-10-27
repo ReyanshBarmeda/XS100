@@ -1,0 +1,17 @@
+Layer,Function,Material,Dk_28GHz,Df_28GHz,Copper_Weight,Target_Impedance,Via_Structure
+L1,Top_HDI_BGA_And_Coldplate,Panasonic_Megtron_7_R5785,3.3,0.002,0.5oz_Plated,85_Ohm_Diff,L1_L2_L3_100um_Laser_VIPPO
+L2,GND_Top_Reference,Megtron_7_Prepreg,3.3,0.002,1.0oz,Solid_Shield,Reference_Plane
+L3,High_Speed_Stripline_CXL3_Rx,Megtron_7_Core,3.3,0.002,0.5oz,85_Ohm_Diff_4.2mil,64GTs_PAM4_Rx_And_Copper_Mesh
+L4,GND_Isolation_Shield,Megtron_7_Prepreg,3.3,0.002,1.0oz,Solid_Shield,Isolates_L3_From_VRM
+L5,Power_VDD_RISCV_CORE_0V78_A,High_Tg_FR4_IT180A,4.2,0.014,2.0oz_Heavy,0.22mOhm_PDN,90A_RISCV_Core_Pour_1
+L6,GND_And_Copper_Thermal_Plane_1,High_Tg_FR4_IT180A,4.2,0.014,2.0oz_Heavy,Thermal_Spreader,Stitched_To_GB300_Coldplate
+L7,Power_VDD_RISCV_CORE_0V78_B,High_Tg_FR4_IT180A,4.2,0.014,2.0oz_Heavy,0.22mOhm_PDN,90A_RISCV_Core_Pour_2
+L8,Power_VDDQ_HBM3E_1V10_And_VPP,High_Tg_FR4_IT180A,4.2,0.014,2.0oz_Heavy,Sub_4mVpp_Ripple,Single_36GB_HBM3E_Stack_Island
+L9,GND_Center_Return,High_Tg_FR4_IT180A,4.2,0.014,2.0oz_Heavy,Solid_Shield,Low_Inductance_Return
+L10,Power_12V_Main_And_0V9_PHY,High_Tg_FR4_IT180A,4.2,0.014,2.0oz_Heavy,High_Current,125W_Node_Input_Distribution
+L11,GND_And_Copper_Thermal_Plane_2,High_Tg_FR4_IT180A,4.2,0.014,2.0oz_Heavy,Solid_Shield,Isolates_L12_Clocks
+L12,Sync_Clock_PMBus_And_Slot_ID,High_Tg_FR4_IT180A,4.2,0.014,1.0oz,85_Ohm_Diff_50_SE,100MHz_Cluster_Sync_And_Telemetry
+L13,GND_Pre_Bottom_Shield,Megtron_7_Prepreg,3.3,0.002,1.0oz,Solid_Shield,Upper_Shield_For_L14
+L14,High_Speed_Stripline_CXL3_Tx,Megtron_7_Core,3.3,0.002,0.5oz,85_Ohm_Diff_4.2mil,64GTs_PAM4_Tx_And_Copper_Mesh
+L15,GND_Bottom_Reference,Megtron_7_Prepreg,3.3,0.002,1.0oz,Solid_Shield,Lower_Shield_For_L14
+L16,Bottom_HDI_And_BGA_Decoupling,Panasonic_Megtron_7_R5785,3.3,0.002,0.5oz_Plated,85_Ohm_Diff,L16_L14_Laser_VIPPO_And_0201_Caps
