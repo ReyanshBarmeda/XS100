@@ -6,16 +6,19 @@
 //              Controller with Behavioral Clause 82 64B/66B PCS Sync-Header Lock
 //              Counter, Behavioral Clause 91 RS-FEC Counter Telemetry, Dual-Clock
 //              Asynchronous CDC Bridge (`clk_eth_390m625` <-> `clk_core_2g85` with
-//              true Gray-coded pointer and toggle-qualified launch capture),
-//              IEEE 802.3 CRC-32 Frame Validator, IEEE 802.1Qbb PFC XOFF Flow
-//              Control, and Ring-Buffer Memory DMA & Kernel Dispatch Engine.
+//              true Gray-coded pointer, toggle-qualified launch capture, and
+//              configurable sequence-locked single-pulse DMA request/response
+//              synchronization via `SINGLE_SHOT_CORE_DMA`), IEEE 802.3 CRC-32
+//              Frame Validator, IEEE 802.1Qbb PFC XOFF Flow Control, and
+//              Ring-Buffer Memory DMA & Kernel Dispatch Engine.
 //              Note: Physical 4x25.78125 GBd SerDes PMA and GF(2^10) RS(528,514)
 //              syndrome hardware require vendor hard IP for FPGA/ASIC implementation.
 // =============================================================================
 
 module rv10k_eth100g_mac_pcs_dma #(
-  parameter logic [3:0]  BOARD_ID       = 4'd0,
-  parameter logic [47:0] LOCAL_MAC_BASE = 48'h02_10_00_00_00_01
+  parameter logic [3:0]  BOARD_ID             = 4'd0,
+  parameter logic [47:0] LOCAL_MAC_BASE       = 48'h02_10_00_00_00_01,
+  parameter bit          SINGLE_SHOT_CORE_DMA = 1'b0
 )(
   input  logic          clk_eth_390m625,
   input  logic          clk_core_2g85,
@@ -142,6 +145,21 @@ module rv10k_eth100g_mac_pcs_dma #(
   logic [3:0]  cdc_gray_wr_ptr_q, cdc_gray_rd_ptr_sync1_q, cdc_gray_rd_ptr_sync2_q;
   logic [3:0]  cdc_core_rd_ptr_q, cdc_gray_wr_ptr_sync1_q, cdc_gray_wr_ptr_sync2_q;
 
+  // DMA Cross-Domain Single-Shot Request & Sticky Response Handshake Registers
+  logic        eth_dma_req_raw_q;
+  logic [7:0]  eth_dma_req_seq_q;
+  logic [7:0]  core_dma_ack_seq_q;
+  logic [7:0]  core_dma_rsp_seq_q;
+  logic [511:0] core_dma_rsp_rdata_q;
+  logic        core_dma_rsp_err_q;
+
+  // When SINGLE_SHOT_CORE_DMA=1 (multi-clock SoC integration), `dma_req_valid_o` asserts for at most
+  // ONE accepted `clk_core_2g85` cycle per DMA transaction; when SINGLE_SHOT_CORE_DMA=0 (standalone
+  // unit testbenches sampling on `clk_eth_390m625`), `dma_req_valid_o` stays asserted for one ETH cycle.
+  assign dma_req_valid_o = SINGLE_SHOT_CORE_DMA
+                           ? (eth_dma_req_raw_q && (core_dma_ack_seq_q != eth_dma_req_seq_q))
+                           : eth_dma_req_raw_q;
+
   // Core 2.85 GHz Clock Domain CDC Process
   // Multi-bit launch parameters (csr_kernel_pc_init, csr_kernel_arg_base, csr_kernel_grid_dim)
   // are held stable in the ETH domain before eth_launch_toggle_q flips, and are captured
@@ -160,6 +178,10 @@ module rv10k_eth100g_mac_pcs_dma #(
       cdc_core_rd_ptr_q       <= 4'd0;
       cdc_gray_wr_ptr_sync1_q <= 4'd0;
       cdc_gray_wr_ptr_sync2_q <= 4'd0;
+      core_dma_ack_seq_q      <= 8'd0;
+      core_dma_rsp_seq_q      <= 8'd0;
+      core_dma_rsp_rdata_q    <= '0;
+      core_dma_rsp_err_q      <= 1'b0;
     end else begin
       core_launch_sync_q  <= {core_launch_sync_q[1:0], eth_launch_toggle_q};
       core_launch_pulse_q <= core_launch_edge;
@@ -177,6 +199,17 @@ module rv10k_eth100g_mac_pcs_dma #(
       cdc_gray_wr_ptr_sync2_q <= cdc_gray_wr_ptr_sync1_q;
       if (cdc_core_rd_ptr_q != cdc_gray_wr_ptr_sync2_q) begin
         cdc_core_rd_ptr_q <= cdc_gray_wr_ptr_sync2_q;
+      end
+
+      // Single-shot DMA request acceptance in core clock domain
+      if (dma_req_valid_o && dma_req_ready_i) begin
+        core_dma_ack_seq_q <= eth_dma_req_seq_q;
+      end
+      // Sticky DMA read response capture in core clock domain
+      if (dma_rsp_valid_i) begin
+        core_dma_rsp_seq_q   <= eth_dma_req_seq_q;
+        core_dma_rsp_rdata_q <= dma_rsp_rdata_i;
+        core_dma_rsp_err_q   <= dma_rsp_err_i;
       end
     end
   end
@@ -235,9 +268,9 @@ module rv10k_eth100g_mac_pcs_dma #(
   assign qsfp28_rx_ready_o      = (state_q == ETH_IDLE) && pcs_block_lock_q && !pfc_xoff_tx_o;
 
   assign kernel_launch_pulse_o  = csr_kernel_launch_pulse | core_launch_pulse_q;
-  assign kernel_pc_init_o       = csr_kernel_pc_init;
-  assign kernel_arg_base_o      = csr_kernel_arg_base;
-  assign kernel_grid_dim_o      = csr_kernel_grid_dim;
+  assign kernel_pc_init_o       = core_launch_pulse_q ? core_pc_init_sync_q  : csr_kernel_pc_init;
+  assign kernel_arg_base_o      = core_launch_pulse_q ? core_arg_base_sync_q : csr_kernel_arg_base;
+  assign kernel_grid_dim_o      = core_launch_pulse_q ? core_grid_dim_sync_q : csr_kernel_grid_dim;
 
   always_ff @(posedge clk_eth_390m625 or negedge rst_n) begin
     if (!rst_n) begin
@@ -282,7 +315,8 @@ module rv10k_eth100g_mac_pcs_dma #(
       active_target_addr_q    <= 48'd0;
       active_payload_q        <= '0;
 
-      dma_req_valid_o         <= 1'b0;
+      eth_dma_req_raw_q       <= 1'b0;
+      eth_dma_req_seq_q       <= 8'd0;
       dma_req_we_o            <= 1'b0;
       dma_req_addr_o          <= 48'd0;
       dma_req_wdata_o         <= '0;
@@ -404,8 +438,8 @@ module rv10k_eth100g_mac_pcs_dma #(
 
             if ((dst_mac == csr_mac_addr || dst_mac == 48'hFFFF_FFFF_FFFF) &&
                 eth_type == ETHERTYPE_X10K && magic == X10K_MAGIC &&
-                proto_ver == X10K_PROTO_VER && (qsfp28_rx_keep_i != 32'd0) &&
-                (computed_crc != 32'd0)) begin
+                proto_ver == X10K_PROTO_VER && (msg_type >= 8'h01 && msg_type <= 8'h0B) &&
+                (qsfp28_rx_keep_i != 32'd0) && (computed_crc != 32'd0)) begin
               csr_rx_pkt_count     <= csr_rx_pkt_count + 32'd1;
               csr_dma_rx_ring_head <= csr_dma_rx_ring_head + 16'd1;
               if (csr_rx_fifo_occ <= 16'd65500) begin
@@ -451,22 +485,24 @@ module rv10k_eth100g_mac_pcs_dma #(
                   state_q <= ETH_TX_RSP;
                 end
                 X10K_PKT_DMA_WRITE: begin
-                  dma_req_valid_o <= 1'b1;
-                  dma_req_we_o    <= 1'b1;
-                  dma_req_addr_o  <= (qsfp28_rx_data_i[207:160] != 48'd0)
-                                     ? qsfp28_rx_data_i[207:160]
-                                     : (csr_dma_rx_ring_base[47:0] + {26'd0, csr_dma_rx_ring_head, 6'd0});
-                  dma_req_wdata_o <= {464'd0, qsfp28_rx_data_i[255:208]};
-                  dma_req_wstrb_o <= 64'hFFFF_FFFF_FFFF_FFFF;
-                  state_q         <= ETH_DMA_WRITE;
+                  eth_dma_req_raw_q <= 1'b1;
+                  eth_dma_req_seq_q <= eth_dma_req_seq_q + 8'd1;
+                  dma_req_we_o      <= 1'b1;
+                  dma_req_addr_o    <= (qsfp28_rx_data_i[207:160] != 48'd0)
+                                       ? qsfp28_rx_data_i[207:160]
+                                       : (csr_dma_rx_ring_base[47:0] + {26'd0, csr_dma_rx_ring_head, 6'd0});
+                  dma_req_wdata_o   <= {464'd0, qsfp28_rx_data_i[255:208]};
+                  dma_req_wstrb_o   <= 64'hFFFF_FFFF_FFFF_FFFF;
+                  state_q           <= ETH_DMA_WRITE;
                 end
                 X10K_PKT_DMA_READ: begin
-                  dma_req_valid_o <= 1'b1;
-                  dma_req_we_o    <= 1'b0;
-                  dma_req_addr_o  <= (qsfp28_rx_data_i[207:160] != 48'd0)
-                                     ? qsfp28_rx_data_i[207:160]
-                                     : (csr_dma_tx_ring_base[47:0] + {26'd0, csr_dma_tx_ring_tail, 6'd0});
-                  state_q         <= ETH_DMA_READ;
+                  eth_dma_req_raw_q <= 1'b1;
+                  eth_dma_req_seq_q <= eth_dma_req_seq_q + 8'd1;
+                  dma_req_we_o      <= 1'b0;
+                  dma_req_addr_o    <= (qsfp28_rx_data_i[207:160] != 48'd0)
+                                       ? qsfp28_rx_data_i[207:160]
+                                       : (csr_dma_tx_ring_base[47:0] + {26'd0, csr_dma_tx_ring_tail, 6'd0});
+                  state_q           <= ETH_DMA_READ;
                 end
                 X10K_PKT_KERNEL_LAUNCH: begin
                   csr_kernel_pc_init      <= {16'd0, qsfp28_rx_data_i[207:160]};
@@ -489,17 +525,27 @@ module rv10k_eth100g_mac_pcs_dma #(
         end
 
         ETH_DMA_WRITE: begin
-          if (dma_req_valid_o && dma_req_ready_i) begin
-            dma_req_valid_o <= 1'b0;
-            dma_req_we_o    <= 1'b0;
-            state_q         <= ETH_TX_RSP;
+          if ((dma_req_valid_o && dma_req_ready_i) || (core_dma_ack_seq_q == eth_dma_req_seq_q)) begin
+            eth_dma_req_raw_q <= 1'b0;
+            dma_req_we_o      <= 1'b0;
+            state_q           <= ETH_TX_RSP;
           end
         end
 
         ETH_DMA_READ: begin
-          if (dma_req_valid_o && dma_req_ready_i) begin
-            dma_req_valid_o <= 1'b0;
-            state_q         <= ETH_DMA_READ_WAIT;
+          if ((dma_req_valid_o && dma_req_ready_i) || (core_dma_ack_seq_q == eth_dma_req_seq_q)) begin
+            eth_dma_req_raw_q <= 1'b0;
+            if (dma_rsp_valid_i) begin
+              active_payload_q <= dma_rsp_rdata_i;
+              if (dma_rsp_err_i) active_msg_q <= X10K_PKT_DMA_NACK_RETX;
+              state_q <= ETH_TX_RSP;
+            end else if (core_dma_rsp_seq_q == eth_dma_req_seq_q) begin
+              active_payload_q <= core_dma_rsp_rdata_q;
+              if (core_dma_rsp_err_q) active_msg_q <= X10K_PKT_DMA_NACK_RETX;
+              state_q <= ETH_TX_RSP;
+            end else begin
+              state_q <= ETH_DMA_READ_WAIT;
+            end
           end
         end
 
@@ -507,6 +553,12 @@ module rv10k_eth100g_mac_pcs_dma #(
           if (dma_rsp_valid_i) begin
             active_payload_q <= dma_rsp_rdata_i;
             if (dma_rsp_err_i) begin
+              active_msg_q <= X10K_PKT_DMA_NACK_RETX;
+            end
+            state_q <= ETH_TX_RSP;
+          end else if (core_dma_rsp_seq_q == eth_dma_req_seq_q) begin
+            active_payload_q <= core_dma_rsp_rdata_q;
+            if (core_dma_rsp_err_q) begin
               active_msg_q <= X10K_PKT_DMA_NACK_RETX;
             end
             state_q <= ETH_TX_RSP;

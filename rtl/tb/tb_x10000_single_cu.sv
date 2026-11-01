@@ -83,6 +83,10 @@ module tb_x10000_single_cu;
   );
 
   initial begin
+    for (int i = 0; i < 64; i++) begin
+      imem_rom[i] = 32'h0000_0013; // NOP
+    end
+
     // Program Kernel: Load A[0..31] from 0x100, Load B[0..31] from 0x200, VADD -> Store C[0..31] to 0x300
     imem_rom[0] = 32'h1000_0193; // addi x3, x0, 0x100
     imem_rom[1] = 32'h2000_0213; // addi x4, x0, 0x200
@@ -104,7 +108,14 @@ module tb_x10000_single_cu;
     @(posedge clk);
     kernel_start = 1'b0;
 
-    wait (kernel_done == 1'b1);
+    begin : wait_done
+      int timeout = 0;
+      while (!kernel_done && timeout < 2000) begin
+        @(posedge clk);
+        timeout++;
+      end
+      if (!kernel_done) $fatal(1, "[FAIL] tb_x10000_single_cu timed out waiting for kernel_done");
+    end
     for (int lane = 0; lane < 32; lane++) begin
       automatic logic [31:0] expected = 32'(lane * 10 + 1) + 32'(lane * 2 + 5);
       automatic logic [31:0] actual   = dut_hbm.mem_array[6][lane*32 +: 32];

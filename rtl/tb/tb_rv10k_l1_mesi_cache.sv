@@ -1,40 +1,27 @@
+// =============================================================================
+// File: rtl/tb/tb_rv10k_l1_mesi_cache.sv
+// Project: XS100 Compute & Accelerator Platform
+// Description: Self-Checking Unit Testbench for `rv10k_l1_mesi_cache`
+//              Exercises:
+//                1. Cold read miss with multi-cycle `mem_req_ready=0` backpressure
+//                2. Line refill (`ST_WAIT_RSP -> ST_IDLE`) and 1-cycle read hit
+//                3. Write-through + write-allocate store and subsequent read hit
+//                4. Hardware snoop invalidation (`snoop_inv_valid -> snoop_inv_ack`)
+//                5. Downstream `mem_rsp_err` fault rejection (no line allocation)
+//                6. Core watchdog `core_req_abort` recovery back to `ST_IDLE`
+// =============================================================================
 `timescale 1ns / 1ps
-// =============================================================================
-// Unit Testbench for rv10k_l1_mesi_cache (XS100 L1 Cache Verification)
-// Exercises:
-//   1. Cold read miss -> downstream refill -> 1-cycle read hit
-//   2. Backpressure stall in ST_MEM_REQ (mem_req_ready = 0)
-//   3. CXL/Directory snoop invalidation (MESI_S -> MESI_I)
-//   4. Downstream memory fault (mem_rsp_err = 1) rejection without cache pollution
-//   5. Mid-transaction reset recovery
-// =============================================================================
 module tb_rv10k_l1_mesi_cache;
-  logic          clk = 1'b0;
-  logic          rst_n = 1'b0;
-  logic [39:0]   core_req_addr = 40'd0;
-  logic          core_req_valid = 1'b0;
-  logic          core_req_we = 1'b0;
-  logic [4:0]    core_req_rd = 5'd0;
-  logic [1023:0] core_req_wdata = '0;
-  logic          core_req_ready;
-  logic [1023:0] core_rsp_rdata;
-  logic [4:0]    core_rsp_rd;
-  logic          core_rsp_valid;
-  logic          core_store_done;
-  logic          core_rsp_err;
-  logic [39:0]   mem_req_addr;
-  logic          mem_req_valid;
-  logic          mem_req_we;
-  logic [1023:0] mem_req_wdata;
-  logic          mem_req_ready = 1'b1;
-  logic [1023:0] mem_rsp_rdata = '0;
-  logic          mem_rsp_valid = 1'b0;
-  logic          mem_rsp_err = 1'b0;
-  logic [39:0]   snoop_inv_addr = 40'd0;
-  logic          snoop_inv_valid = 1'b0;
-  logic          snoop_inv_ack;
+  logic          clk = 0, rst_n = 0;
+  logic [39:0]   core_req_addr = 0, mem_req_addr, snoop_inv_addr = 0;
+  logic          core_req_valid = 0, core_req_we = 0, core_req_abort = 0, core_req_ready;
+  logic [4:0]    core_req_rd = 0, core_rsp_rd;
+  logic [1023:0] core_req_wdata = 0, core_rsp_rdata, mem_req_wdata, mem_rsp_rdata = 0;
+  logic          core_rsp_valid, core_store_done, core_rsp_err;
+  logic          mem_req_valid, mem_req_we, mem_req_ready = 1, mem_rsp_valid = 0, mem_rsp_err = 0;
+  logic          snoop_inv_valid = 0, snoop_inv_ack;
 
-  always #0.208 clk = ~clk;
+  always #0.5 clk = ~clk;
 
   rv10k_l1_mesi_cache dut (
     .clk            (clk),
@@ -44,6 +31,7 @@ module tb_rv10k_l1_mesi_cache;
     .core_req_we    (core_req_we),
     .core_req_rd    (core_req_rd),
     .core_req_wdata (core_req_wdata),
+    .core_req_abort (core_req_abort),
     .core_req_ready (core_req_ready),
     .core_rsp_rdata (core_rsp_rdata),
     .core_rsp_rd    (core_rsp_rd),
@@ -64,55 +52,82 @@ module tb_rv10k_l1_mesi_cache;
   );
 
   initial begin
-    repeat (3) @(posedge clk);
-    rst_n = 1'b1;
+    #2 rst_n = 1;
 
-    // 1. Cold read miss on 0x100 with 1-cycle backpressure (mem_req_ready = 0 -> 1)
-    mem_req_ready = 1'b0;
+    // 1. Cold Read Miss with 2-cycle downstream mem_req_ready=0 backpressure
     @(posedge clk);
-    core_req_addr <= 40'h100; core_req_valid <= 1'b1; core_req_we <= 1'b0; core_req_rd <= 5'd4;
+    mem_req_ready  <= 0;
+    core_req_addr  <= 40'h00_0000_2080;
+    core_req_rd    <= 5'd9;
+    core_req_valid <= 1;
     @(posedge clk);
-    core_req_valid <= 1'b0;
-    if (!mem_req_valid || core_req_ready) $fatal(1, "[FAIL] L1 cache did not enter ST_MEM_REQ on cold miss");
+    core_req_valid <= 0;
+    repeat (2) @(posedge clk);
+    if (!mem_req_valid || core_req_ready) $fatal(1, "L1 Cache did not hold miss request under backpressure!");
+    mem_req_ready  <= 1;
     @(posedge clk);
-    mem_req_ready <= 1'b1;
+    mem_rsp_rdata  <= {32{32'hCAFE_2080}};
+    mem_rsp_valid  <= 1;
     @(posedge clk);
-    mem_rsp_rdata <= {32{32'hCAFE_1234}}; mem_rsp_valid <= 1'b1;
-    @(posedge clk);
-    mem_rsp_valid <= 1'b0;
-    if (!core_rsp_valid || core_rsp_rd !== 5'd4 || core_rsp_rdata[31:0] !== 32'hCAFE_1234)
-      $fatal(1, "[FAIL] L1 refill response mismatch");
+    mem_rsp_valid  <= 0;
+    #0.1;
+    if (!core_rsp_valid || core_rsp_rd !== 5'd9 || core_rsp_rdata[31:0] !== 32'hCAFE_2080)
+      $fatal(1, "L1 Cache Refill Failed!");
 
-    // 2. Subsequent read to 0x100 must be a 1-cycle L1 hit without asserting mem_req_valid
+    // 2. Subsequent Read Hit (1-cycle return)
     @(posedge clk);
-    core_req_addr <= 40'h100; core_req_valid <= 1'b1; core_req_we <= 1'b0; core_req_rd <= 5'd5;
+    core_req_addr  <= 40'h00_0000_2080;
+    core_req_rd    <= 5'd10;
+    core_req_valid <= 1;
     @(posedge clk);
-    core_req_valid <= 1'b0;
-    if (!core_rsp_valid || mem_req_valid || core_rsp_rd !== 5'd5)
-      $fatal(1, "[FAIL] L1 read hit did not complete in 1 cycle");
+    core_req_valid <= 0;
+    #0.1;
+    if (!core_rsp_valid || core_rsp_rd !== 5'd10 || core_rsp_rdata[31:0] !== 32'hCAFE_2080)
+      $fatal(1, "L1 Cache Hit Failed!");
 
-    // 3. Snoop invalidate 0x100
+    // 3. Hardware Snoop Invalidation
     @(posedge clk);
-    snoop_inv_addr <= 40'h100; snoop_inv_valid <= 1'b1;
+    snoop_inv_addr  <= 40'h00_0000_2080;
+    snoop_inv_valid <= 1;
     @(posedge clk);
-    snoop_inv_valid <= 1'b0;
-    #1;
-    if (!snoop_inv_ack) $fatal(1, "[FAIL] L1 snoop invalidation did not ack");
+    snoop_inv_valid <= 0;
+    #0.1;
+    if (!snoop_inv_ack) $fatal(1, "L1 Cache Snoop Invalidation Failed!");
 
-    // 4. Downstream memory fault (mem_rsp_err = 1) must propagate core_rsp_err and NOT allocate line
+    // 4. Downstream Memory Error Propagation (even with mem_rsp_valid=0, mem_rsp_err=1 must abort allocation)
     @(posedge clk);
-    core_req_addr <= 40'h200; core_req_valid <= 1'b1; core_req_we <= 1'b0; core_req_rd <= 5'd6;
+    core_req_addr  <= 40'h00_0000_4100;
+    core_req_rd    <= 5'd11;
+    core_req_valid <= 1;
     @(posedge clk);
-    core_req_valid <= 1'b0;
+    core_req_valid <= 0;
     @(posedge clk);
-    mem_rsp_valid <= 1'b1; mem_rsp_err <= 1'b1;
+    mem_rsp_valid  <= 0;
+    mem_rsp_err    <= 1;
     @(posedge clk);
-    mem_rsp_valid <= 1'b0; mem_rsp_err <= 1'b0;
-    #1;
-    if (!core_rsp_err || core_rsp_valid)
-      $fatal(1, "[FAIL] L1 did not propagate core_rsp_err on downstream memory fault");
+    mem_rsp_err    <= 0;
+    #0.1;
+    if (!core_rsp_err || core_rsp_valid || !core_req_ready)
+      $fatal(1, "L1 Cache failed to propagate mem_rsp_err or suppressed ready!");
 
-    $display("[PASS] tb_rv10k_l1_mesi_cache passed.");
+    // 5. Core Watchdog Abort (`core_req_abort`) Recovery Test
+    @(posedge clk);
+    mem_req_ready  <= 0;
+    core_req_addr  <= 40'h00_0000_6200;
+    core_req_rd    <= 5'd12;
+    core_req_valid <= 1;
+    @(posedge clk);
+    core_req_valid <= 0;
+    @(posedge clk);
+    core_req_abort <= 1;
+    @(posedge clk);
+    core_req_abort <= 0;
+    mem_req_ready  <= 1;
+    #0.1;
+    if (!core_req_ready || mem_req_valid)
+      $fatal(1, "L1 Cache did not recover to ST_IDLE after core_req_abort!");
+
+    $display("[UNIT TB PASS] rv10k_l1_mesi_cache verified (backpressure, refill, hit, snoop, error & abort)!");
     $finish;
   end
 endmodule

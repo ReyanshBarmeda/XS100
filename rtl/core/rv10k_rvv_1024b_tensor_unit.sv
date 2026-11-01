@@ -10,7 +10,7 @@
 //                funct3 = 3'b101 : VMSLT.VV  (pred_mask_out[i] = (vs1[i] < vs2[i]))
 //                funct3 = 3'b110 : VDOT_BF16 (BF16 2-way dot product + accumulate)
 //                funct3 = 3'b111 : VMAX.VV   (vd[i] = max(vs1[i], vs2[i]))
-//              Repaired: Pipelined `rd_in -> rd_out` and predication mask output.
+//              Repaired: Pipelined `rd_in -> rd_out` and masked/unmasked predication output.
 // =============================================================================
 `timescale 1ns / 1ps
 module rv10k_rvv_1024b_tensor_unit #(
@@ -57,7 +57,11 @@ module rv10k_rvv_1024b_tensor_unit #(
         active_lane_count <= active_cnt_comb;
         for (int lane = 0; lane < 32; lane++) begin
           if (vec_funct3 == 3'b101) begin
-            pred_mask_out[lane] <= ($signed(vs1_val[lane*32 +: 32]) < $signed(vs2_val[lane*32 +: 32]));
+            if (!vec_masked || vec_lane_mask[lane]) begin
+              pred_mask_out[lane] <= ($signed(vs1_val[lane*32 +: 32]) < $signed(vs2_val[lane*32 +: 32]));
+            end else begin
+              pred_mask_out[lane] <= vec_lane_mask[lane];
+            end
           end else if (!vec_masked || vec_lane_mask[lane]) begin
             case (vec_funct3)
               3'b000: vd_result[lane*32 +: 32] <= vs1_val[lane*32 +: 32] + vs2_val[lane*32 +: 32];

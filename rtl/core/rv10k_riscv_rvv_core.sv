@@ -18,7 +18,7 @@
 //         3. Explicit `is_known_opcode` illegal-instruction trap (`exception_flag <= 1'b1`).
 //         4. XS100 compute-to-memory fault & bounded-timeout protection (`mem_rsp_err`,
 //            `l1_rsp_err`, and `mem_wait_cnt_q` watchdog) preventing core hangs on
-//            unmapped/faulting memory transactions, plus sub-line 64-bit scalar load indexing.
+//            unmapped/faulting memory transactions, plus sub-line 64-bit/sub-dword scalar load indexing.
 // =============================================================================
 `timescale 1ns / 1ps
 module rv10k_riscv_rvv_core #(
@@ -45,6 +45,7 @@ module rv10k_riscv_rvv_core #(
   output logic                    mem_req_valid,
   output logic                    mem_req_we,
   output logic [VLEN_BITS-1:0]    mem_req_wdata,
+  output logic [15:0]             mem_req_wstrb,
   input  logic                    mem_req_ready,
   input  logic [VLEN_BITS-1:0]    mem_rsp_rdata,
   input  logic                    mem_rsp_valid,
@@ -192,8 +193,11 @@ module rv10k_riscv_rvv_core #(
   logic [VLEN_BITS-1:0] l1_rdata;
   logic [4:0]           l1_rd_out;
   logic                 l1_rvalid, l1_store_done, l1_ready, l1_rsp_err;
+  wire                  mem_timeout_fault = (state_q == CU_WAIT_MEM) && !l1_rsp_err && !l1_rvalid && !l1_store_done && (mem_wait_cnt_q == 9'(XS100_MEM_TIMEOUT_CYCLES - 1));
   logic                 latched_load_is_vec;
   logic [3:0]           latched_load_word_idx;
+  logic [2:0]           latched_load_funct3;
+  logic [2:0]           latched_load_byte_ofs;
 
   rv10k_l1_mesi_cache #(
     .ADDR_WIDTH(ADDR_WIDTH),
@@ -206,6 +210,8 @@ module rv10k_riscv_rvv_core #(
     .core_req_we    (is_store),
     .core_req_rd    (rd),
     .core_req_wdata ((funct3 == 3'b110) ? vs2_forwarded : {16{rs2_val}}),
+    .core_req_wstrb ((funct3 == 3'b110) ? 16'hFFFF : (16'h0001 << lsu_addr[6:3])),
+    .core_req_abort (mem_timeout_fault),
     .core_req_ready (l1_ready),
     .core_rsp_rdata (l1_rdata),
     .core_rsp_rd    (l1_rd_out),
@@ -216,6 +222,7 @@ module rv10k_riscv_rvv_core #(
     .mem_req_valid  (mem_req_valid),
     .mem_req_we     (mem_req_we),
     .mem_req_wdata  (mem_req_wdata),
+    .mem_req_wstrb  (mem_req_wstrb),
     .mem_req_ready  (mem_req_ready),
     .mem_rsp_rdata  (mem_rsp_rdata),
     .mem_rsp_valid  (mem_rsp_valid),
@@ -224,6 +231,22 @@ module rv10k_riscv_rvv_core #(
     .snoop_inv_valid(snoop_inv_valid),
     .snoop_inv_ack  (snoop_inv_ack)
   );
+
+  // Extract 64-bit doubleword and sub-dword scalar load value (LB, LH, LW, LD, LBU, LHU)
+  wire [63:0] load_dword = l1_rdata[latched_load_word_idx * 64 +: 64];
+  wire [63:0] load_shifted = load_dword >> ({3'd0, latched_load_byte_ofs} * 6'd8);
+  logic [63:0] scalar_load_ext;
+  always_comb begin
+    case (latched_load_funct3)
+      3'b000: scalar_load_ext = {{56{load_shifted[7]}},  load_shifted[7:0]};  // LB
+      3'b001: scalar_load_ext = {{48{load_shifted[15]}}, load_shifted[15:0]}; // LH
+      3'b010: scalar_load_ext = {{32{load_shifted[31]}}, load_shifted[31:0]}; // LW
+      3'b011: scalar_load_ext = load_dword;                                   // LD
+      3'b100: scalar_load_ext = {56'd0, load_shifted[7:0]};                   // LBU
+      3'b101: scalar_load_ext = {48'd0, load_shifted[15:0]};                  // LHU
+      default: scalar_load_ext = load_dword;
+    endcase
+  end
 
   // Branch resolution (complete RV64I branch set: BEQ, BNE, BLT, BGE, BLTU, BGEU)
   logic branch_taken;
@@ -261,6 +284,8 @@ module rv10k_riscv_rvv_core #(
       v0_mask_q             <= 32'hFFFF_FFFF;
       latched_load_is_vec   <= 1'b1;
       latched_load_word_idx <= 4'd0;
+      latched_load_funct3   <= 3'b011;
+      latched_load_byte_ofs <= 3'd0;
       mem_wait_cnt_q        <= 9'd0;
       exception_flag        <= 1'b0;
       for (int i = 0; i < 32; i++) begin
@@ -327,6 +352,8 @@ module rv10k_riscv_rvv_core #(
             end else if (l1_ready) begin
               latched_load_is_vec   <= (funct3 == 3'b110);
               latched_load_word_idx <= lsu_addr[6:3];
+              latched_load_funct3   <= funct3;
+              latched_load_byte_ofs <= lsu_addr[2:0];
               mem_wait_cnt_q        <= 9'd0;
               state_q               <= CU_WAIT_MEM;
             end
@@ -371,7 +398,7 @@ module rv10k_riscv_rvv_core #(
             if (latched_load_is_vec) begin
               vrf_valid_q[l1_rd_out] <= 1'b1;
             end else if (l1_rd_out != 5'd0) begin
-              gpr_x[l1_rd_out] <= l1_rdata[latched_load_word_idx * 64 +: 64];
+              gpr_x[l1_rd_out] <= scalar_load_ext;
             end
             pc_q    <= pc_q + 40'd4;
             state_q <= CU_FETCH;
@@ -395,6 +422,7 @@ module rv10k_riscv_rvv_core #(
         end
 
         CU_DONE: begin
+          mem_wait_cnt_q <= 9'd0;
           if (kernel_start) begin
             pc_q           <= kernel_pc_init;
             exception_flag <= 1'b0;

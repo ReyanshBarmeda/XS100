@@ -156,8 +156,8 @@ TB_TARGETS = [
         "tb_xs100_compute_mem_integration",
         "rtl/tb/tb_xs100_compute_mem_integration.sv",
         "SystemVerilog HDL Integration Testbench (XS100)",
-        "tb_xs100_compute_mem_integration (DUT: 2-Core Cluster + CXL Directory + HBM3E + Mesh Router + 100GbE DMA)",
-        SV_XS100_INT_SRCS,
+        "tb_xs100_compute_mem_integration (DUT: rv10k_10board_cluster_top [2 Boards x 2 Clusters x 2 Cores])",
+        SV_TOP_10BOARD_SRCS,
         "Instantiates full XS100 compute-to-memory & 100GbE path; exercises 13 suites including reset, backpressure, arbitration, cache hit/miss, SEC/DED/OOB errors, FENCE/ECALL barriers, DMA vs cluster arbitration, and 256-cycle watchdog recovery. BLOCKED: genuine iverilog/vvp/verilator not installed in sandbox.",
     ),
     (
