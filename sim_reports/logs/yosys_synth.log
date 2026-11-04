@@ -4,4 +4,4 @@ Exit Code: 2
 yosys -p "read_verilog -sv rtl/include/rv10k_pkg.sv rtl/interconnect/rv10k_eth100g_mac_pcs_dma.sv; synth -top rv10k_eth100g_mac_pcs_dma"
 --- STDERR ---
 /bin/sh: 1: yosys: not found
-make: *** [Makefile:121: yosys-synth] Error 127
+make: *** [Makefile:122: yosys-synth] Error 127

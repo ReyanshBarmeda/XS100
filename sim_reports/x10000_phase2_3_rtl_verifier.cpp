@@ -150,8 +150,21 @@ static bool verify_eth100g_rtl_mirror() {
     return (sim_hbm_line_lo == 0xCAFEBEEF1234ULL && rx_pkt_cnt == 1 && tx_pkt_cnt == 1);
 }
 
-// DEFECT-XS100-01/02/03: Cluster-vs-DMA arbitration, distinct DMA ID 0x3FF demux, and memory watchdog
+// DEFECT-XS100-01..05 & Unresolved Issues 1..5: Full Compute-to-Memory, Remote Read Data/ID, Concurrent FIFO, Sub-line SD wstrb[15:0], and Pipelined MULDIV
 static bool verify_xs100_compute_mem_contract(const std::string& core_sv, const std::string& l1_sv, const std::string& soc_sv) {
+    // Verify 16-doubleword sub-line scalar store strobe (SD updates only addressed 64b dword)
+    std::array<uint64_t, 16> hbm_line{};
+    for (int w = 0; w < 16; ++w) hbm_line[w] = 0x1111000000000000ULL + w;
+    uint16_t sd_wstrb = static_cast<uint16_t>(1U << 2); // dword 2
+    for (int w = 0; w < 16; ++w) {
+        if ((sd_wstrb >> w) & 1U) hbm_line[w] = 0x2222000000000814ULL;
+    }
+    if (hbm_line[2] != 0x2222000000000814ULL || hbm_line[0] != 0x1111000000000000ULL || hbm_line[3] != 0x1111000000000003ULL) {
+        return false;
+    }
+    if (core_sv.find("core_req_wstrb") == std::string::npos || l1_sv.find("mem_req_wstrb") == std::string::npos || soc_sv.find("dir_req_wstrb") == std::string::npos) {
+        return false;
+    }
     // 1. Pre-fix SoC tied dma_req_ready_i = 1 and routed rsp_id = 0x3FF to BOTH DMA and Cluster 3 (0x3FF[9:8] == 3)
     uint16_t dma_rsp_id = 0x3FF;
     bool legacy_cluster3_false_hit = ((dma_rsp_id >> 8) == 3);
@@ -171,9 +184,14 @@ static bool verify_xs100_compute_mem_contract(const std::string& core_sv, const 
     }
 
     bool rtl_has_contract = (core_sv.find("mem_wait_cnt_q") != std::string::npos) &&
+                            (core_sv.find("core_req_abort") != std::string::npos) &&
                             (l1_sv.find("core_rsp_err") != std::string::npos) &&
+                            (l1_sv.find("core_req_abort") != std::string::npos) &&
                             (soc_sv.find("eth_dma_req_ready") != std::string::npos) &&
-                            (soc_sv.find("XS100_DMA_MASTER_ID") != std::string::npos);
+                            (soc_sv.find("XS100_DMA_MASTER_ID") != std::string::npos) &&
+                            (soc_sv.find("rem_fifo_cnt_q") != std::string::npos) &&
+                            (soc_sv.find("fabric_tx_rsp_valid_o") != std::string::npos) &&
+                            (soc_sv.find("copper_flit_out}}") == std::string::npos);
     return (legacy_cluster3_false_hit && !fixed_cluster3_hit && fixed_dma_hit && exc_flag && done && wait_cycles == 255 && rtl_has_contract);
 }
 

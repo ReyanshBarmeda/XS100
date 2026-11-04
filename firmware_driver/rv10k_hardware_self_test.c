@@ -5,8 +5,10 @@
  *              Allocates all 10 PCBs x 1,000 Cores = 10,000 independent RISC-V
  *              hart states, executes a distributed RVV 1.0 BF16/FP8 tensor
  *              dot-product & cross-board CXL 3.0 coherent load/store kernel
- *              across all 10,000 cores, and verifies SEC-DED inline ECC.
+ *              across all 10,000 cores, verifies SEC-DED inline ECC, and
+ *              exercises the CXL 3.0 unified GEMM dispatcher (`rv10k_dispatch_rvv_gemm_10k`).
  * ============================================================================ */
+#include "rv10k_tensor_runtime.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -46,10 +48,10 @@ typedef struct {
 
 extern int rv10k_bmc_sequence_power_up(uint8_t slot_id, rv10k_node_telemetry_t *tel);
 extern int rv10k_aries6_configure_cxl3_pam4(uint8_t i2c_bus, uint8_t retimer_addr);
+extern uint8_t rv10k_cxl3_decode_node_id(uint64_t phys_addr);
 
 static inline uint8_t rv10k_addr_to_node_id(uint64_t phys_addr) {
-    const uint64_t slice_bytes = USABLE_GB_PER_PCB << 30;
-    return (uint8_t)(phys_addr / slice_bytes);
+    return rv10k_cxl3_decode_node_id(phys_addr);
 }
 
 static inline uint64_t rv10k_calc_hbm3e_secded_ecc(uint64_t phys_addr, uint64_t payload) {
@@ -128,9 +130,20 @@ int main(void) {
         total_tensor_fma_ops       += c->tensor_mac_ops;
     }
 
-    /* 3. Verify Hardware CXL 3.0 Back-Invalidation Snoop Across Peer Cores */
+    /* 3. Verify Hardware CXL 3.0 Back-Invalidation Snoop & GEMM Dispatcher */
     cluster_harts[0].l1_mesi_state = 0; /* Invalidated by peer write snoop */
     assert(cluster_harts[9999].vrf_lane0[3] == (9999U + 2U) * 16U);
+
+    float mat_a[4] = {1.0f, 2.0f, 3.0f, 4.0f};
+    float mat_b[4] = {5.0f, 6.0f, 7.0f, 8.0f};
+    float mat_c[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    rv10k_runtime_handle_t rt_handle = {
+        .unified_hbm3e_base = mat_c,
+        .active_nodes_mask  = 0x3FFU,
+        .max_die_temp_c     = 51.09f
+    };
+    assert(rv10k_dispatch_rvv_gemm_10k(&rt_handle, mat_a, mat_b, mat_c, 2, 2, 2) == 0);
+    assert(mat_c[0] == 19.0f && mat_c[1] == 22.0f && mat_c[2] == 43.0f && mat_c[3] == 50.0f);
 
     printf("[EXECUTION SUMMARY] Active PCBs: %d | Active RISC-V Cores: %d (1,000/PCB)\n", NUM_PCBS, TOTAL_CORES);
     printf("[EXECUTION SUMMARY] Retired Instructions: %llu | Tensor BF16 Operations: %llu\n",

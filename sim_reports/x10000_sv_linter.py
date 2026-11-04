@@ -16,8 +16,10 @@ Checks:
      - DEFECT-P3-04: Normalized snake_case .kernel_launch_pulse_o in rv10k_eth100g_mac_pcs_dma.sv
      - DEFECT-P5-01: OPC_MISC_MEM (FENCE 32'h0FF0_000F) barrier support in rv10k_riscv_rvv_core.sv
      - DEFECT-P5-02: Disjoint multi-core ROM base addresses (0x100, 0x300, 0x500) in rv10k_250core_tile_cluster.sv
-     - DEFECT-XS100-01..04: Compute-to-memory error propagation (`mem_rsp_err`), bounded watchdog
-       (`mem_wait_cnt_q`), cluster-vs-DMA arbitration (`eth_dma_req_ready`), and Gray-code CDC (`cdc_bin_wr_ptr_q`).
+     - DEFECT-XS100-01..05 & v2 Hardening: Compute-to-memory error propagation (`mem_rsp_err`), bounded watchdog
+       (`mem_wait_cnt_q`), cluster-vs-DMA arbitration (`eth_dma_req_ready`), Gray-code CDC (`cdc_bin_wr_ptr_q`),
+       RV64M signed division overflow guard (`div_signed_ovf`), L1 snoop-during-miss guard (`miss_snoop_hit_q`),
+       HBM3E 4-state ECC tracking (`ecc_valid_q`), and configurable `SINGLE_SHOT_CORE_DMA`.
 """
 import re
 import sys
@@ -115,13 +117,17 @@ for f in RTL_FILES:
                         f"{f}: instantiation '{inst_name}' of '{mod_name}' connects non-existent or case-mismatched port '.{port_conn}' (valid ports: {sorted(mod_info['ports'])})"
                     )
 
-    if "rv10k_cxl3_hdm_directory.sv" in str(f):
+    if str(f) == "rtl/interconnect/rv10k_cxl3_hdm_directory.sv":
         if "/ 40'h" in clean or "% 40'h" in clean:
             errors.append(f"{f}: unsynthesizable 40-bit '/' or '%' operator present")
         if re.search(r"\bbreak\s*;", clean):
             errors.append(f"{f}: non-portable 'break;' inside combinational always_comb loop (DEFECT-P1-04)")
 
-    if "rv10k_riscv_rvv_core.sv" in str(f) or "x10000_gpu_cu.sv" in str(f):
+    if str(f) == "rtl/core/rv10k_riscv_alu_fpu.sv":
+        if "div_signed_ovf" not in clean or "prod_ss" not in clean:
+            errors.append(f"{f}: missing RV64M signed division overflow guard or 128-bit MULH/MULHSU/MULHU products")
+
+    if str(f) in ("rtl/core/rv10k_riscv_rvv_core.sv", "rtl/core/x10000_gpu_cu.sv"):
         if "funct7[5] & is_alu_reg" in clean:
             errors.append(f"{f}: broken SRAI immediate decoding 'funct7[5] & is_alu_reg' present (DEFECT-P1-02)")
         if "CU_WAIT_WB" not in clean:
@@ -130,22 +136,42 @@ for f in RTL_FILES:
             errors.append(f"{f}: missing illegal-instruction opcode trap (DEFECT-P1-05)")
         if "OPC_MISC_MEM" not in clean or "is_fence" not in clean:
             errors.append(f"{f}: missing OPC_MISC_MEM (FENCE) barrier decode (DEFECT-P5-01)")
-        if "mem_wait_cnt_q" not in clean or "l1_rsp_err" not in clean:
-            errors.append(f"{f}: missing XS100 compute-to-memory watchdog or error propagation (DEFECT-XS100-03)")
+        if "mem_wait_cnt_q" not in clean or "l1_rsp_err" not in clean or "scalar_load_ext" not in clean:
+            errors.append(f"{f}: missing XS100 compute-to-memory watchdog, error propagation, or scalar load width mux")
 
-    if "rv10k_250core_tile_cluster.sv" in str(f):
+    if str(f) == "rtl/cluster/rv10k_250core_tile_cluster.sv":
         if "32'h2000_0213" in clean:
             errors.append(f"{f}: overlapping Base B address 0x200 in fetch_kernel_rom (DEFECT-P5-02)")
+        if "total_lanes_comb" not in clean:
+            errors.append(f"{f}: missing per-core active lane summation total_lanes_comb")
 
     if str(f) == "rtl/interconnect/rv10k_eth100g_mac_pcs_dma.sv":
         if "kernel_launch_Pulse_o" in clean:
             errors.append(f"{f}: mixed-case port kernel_launch_Pulse_o present (DEFECT-P3-04)")
-        if "cdc_bin_wr_ptr_q" not in clean or "core_launch_edge" not in clean:
-            errors.append(f"{f}: missing XS100 Gray-code CDC pointer or toggle-qualified launch capture (DEFECT-XS100-04)")
+        if "cdc_bin_wr_ptr_q" not in clean or "core_launch_edge" not in clean or "SINGLE_SHOT_CORE_DMA" not in clean:
+            errors.append(f"{f}: missing XS100 Gray-code CDC pointer, toggle-qualified launch capture, or SINGLE_SHOT_CORE_DMA")
 
-    if "rv10k_riscv_1k_node_soc.sv" in str(f):
+    if str(f) == "rtl/soc/rv10k_riscv_1k_node_soc.sv":
         if "eth_dma_req_ready" not in clean or "XS100_DMA_MASTER_ID" not in clean:
             errors.append(f"{f}: missing XS100 cluster-vs-DMA arbitration or response demux (DEFECT-XS100-01)")
+        if "copper_flit_out}}" in clean:
+            errors.append(f"{f}: fake address-replication loopback '{{16{{24\'d0, copper_flit_out}}}}' still present on remote reads")
+        if "rem_fifo_cnt_q" not in clean or "fabric_tx_rsp_valid_o" not in clean or "dma_wins" not in clean or "soc_snoop_valid" not in clean:
+            errors.append(f"{f}: missing remote response FIFO, fabric response port, DMA-vs-cluster arbitration, or unified snoop broadcast")
+
+    if str(f) == "rtl/core/rv10k_l1_mesi_cache.sv":
+        if "core_req_abort" not in clean or "miss_snoop_hit_q" not in clean:
+            errors.append(f"{f}: missing core_req_abort watchdog recovery or miss_snoop_hit_q snoop-during-miss guard in L1 cache")
+
+    if str(f) == "rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv":
+        if "ecc_valid_q" not in clean:
+            errors.append(f"{f}: missing 4-state ecc_valid_q tracking in HBM3E controller")
+
+    if str(f) == "rtl/tb/tb_xs100_compute_mem_integration.sv":
+        if "rv10k_10board_cluster_top" not in clean:
+            errors.append(f"{f}: integration testbench must instantiate real rv10k_10board_cluster_top DUT")
+        if "XS100_DMA_MASTER_ID" in clean:
+            errors.append(f"{f}: integration testbench must not duplicate SoC XS100_DMA_MASTER_ID arbitration glue")
 
 # Third pass: verify topological dependency closure for every top-level target
 TARGETS = [
@@ -198,6 +224,25 @@ for t in TARGETS:
         errors.append(f"Missing expected target module '{t}'")
     else:
         target_compile_orders[t] = get_topo_order(t)
+
+
+# Fourth pass: verify Makefile iverilog-sim target commands, .vvp outputs, and dependency closure
+makefile_path = Path("Makefile")
+if makefile_path.exists():
+    mk_txt = makefile_path.read_text()
+    iv_lines = [line.strip() for line in mk_txt.splitlines() if line.strip().startswith("iverilog -g2012")]
+    if len(iv_lines) != 17:
+        errors.append(f"Makefile: expected 17 iverilog commands in iverilog-sim, found {len(iv_lines)}")
+    for line in iv_lines:
+        m_iv = re.search(r"-s\s+(\w+)\s+-o\s+(sim_reports/\w+\.vvp)\s+.*?&&\s+vvp\s+(\S+)", line)
+        if not m_iv:
+            errors.append(f"Makefile: malformed iverilog-sim command line: {line}")
+        else:
+            top_m, out_vvp, run_vvp = m_iv.group(1), m_iv.group(2), m_iv.group(3)
+            if out_vvp != run_vvp:
+                errors.append(f"Makefile: iverilog output '{out_vvp}' does not match vvp argument '{run_vvp}' for {top_m}")
+            if f"sim_reports/{top_m}.vvp" != out_vvp:
+                errors.append(f"Makefile: top module '{top_m}' output mismatch '{out_vvp}'")
 
 if errors:
     for e in errors:

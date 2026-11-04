@@ -7,7 +7,7 @@ python3 sim_reports/x10000_sv_linter.py
   - rv10k_10board_cluster_top               : 13 files -> rtl/include/rv10k_pkg.sv rtl/core/rv10k_l1_mesi_cache.sv rtl/core/rv10k_riscv_alu_fpu.sv rtl/core/rv10k_rvv_1024b_tensor_unit.sv rtl/core/rv10k_riscv_rvv_core.sv rtl/cluster/rv10k_250core_tile_cluster.sv rtl/interconnect/rv10k_cxl3_hdm_directory.sv rtl/interconnect/rv10k_eth100g_mac_pcs_dma.sv rtl/interconnect/rv10k_gb300_copper_mesh_router.sv rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv rtl/interconnect/rv10k_pcie6_pam4_phy_mac.sv rtl/soc/rv10k_riscv_1k_node_soc.sv rtl/top/rv10k_10board_cluster_top.sv
   - rv10k_eth100g_mac_pcs_dma               :  2 files -> rtl/include/rv10k_pkg.sv rtl/interconnect/rv10k_eth100g_mac_pcs_dma.sv
   - x10000_gpu_cu                           :  5 files -> rtl/include/rv10k_pkg.sv rtl/core/rv10k_l1_mesi_cache.sv rtl/core/rv10k_riscv_alu_fpu.sv rtl/core/rv10k_rvv_1024b_tensor_unit.sv rtl/core/x10000_gpu_cu.sv
-  - tb_xs100_compute_mem_integration        : 11 files -> rtl/include/rv10k_pkg.sv rtl/core/rv10k_l1_mesi_cache.sv rtl/core/rv10k_riscv_alu_fpu.sv rtl/core/rv10k_rvv_1024b_tensor_unit.sv rtl/core/rv10k_riscv_rvv_core.sv rtl/cluster/rv10k_250core_tile_cluster.sv rtl/interconnect/rv10k_cxl3_hdm_directory.sv rtl/interconnect/rv10k_eth100g_mac_pcs_dma.sv rtl/interconnect/rv10k_gb300_copper_mesh_router.sv rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv rtl/tb/tb_xs100_compute_mem_integration.sv
+  - tb_xs100_compute_mem_integration        : 14 files -> rtl/include/rv10k_pkg.sv rtl/core/rv10k_l1_mesi_cache.sv rtl/core/rv10k_riscv_alu_fpu.sv rtl/core/rv10k_rvv_1024b_tensor_unit.sv rtl/core/rv10k_riscv_rvv_core.sv rtl/cluster/rv10k_250core_tile_cluster.sv rtl/interconnect/rv10k_cxl3_hdm_directory.sv rtl/interconnect/rv10k_eth100g_mac_pcs_dma.sv rtl/interconnect/rv10k_gb300_copper_mesh_router.sv rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv rtl/interconnect/rv10k_pcie6_pam4_phy_mac.sv rtl/soc/rv10k_riscv_1k_node_soc.sv rtl/top/rv10k_10board_cluster_top.sv rtl/tb/tb_xs100_compute_mem_integration.sv
   - tb_x10000_phase2_core                   :  7 files -> rtl/include/rv10k_pkg.sv rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv rtl/core/rv10k_l1_mesi_cache.sv rtl/core/rv10k_riscv_alu_fpu.sv rtl/core/rv10k_rvv_1024b_tensor_unit.sv rtl/core/rv10k_riscv_rvv_core.sv rtl/tb/tb_x10000_phase2_core.sv
   - tb_x10000_single_cu                     :  7 files -> rtl/include/rv10k_pkg.sv rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv rtl/core/rv10k_l1_mesi_cache.sv rtl/core/rv10k_riscv_alu_fpu.sv rtl/core/rv10k_rvv_1024b_tensor_unit.sv rtl/core/rv10k_riscv_rvv_core.sv rtl/tb/tb_x10000_single_cu.sv
   - tb_x10000_single_cu_corrected           :  7 files -> rtl/include/rv10k_pkg.sv rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv rtl/core/rv10k_l1_mesi_cache.sv rtl/core/rv10k_riscv_alu_fpu.sv rtl/core/rv10k_rvv_1024b_tensor_unit.sv rtl/core/rv10k_riscv_rvv_core.sv rtl/tb/tb_x10000_single_cu_corrected.sv
@@ -59,7 +59,7 @@ python3 sim_reports/x10000_synth_feasibility_audit.py
 ========================================================================================
 python3 sim_reports/x10000_pcb_eth100g_audit.py
 ========================================================================
-  XS100 PHASE 7 STATIC S-EXPRESSION PCB AUDIT (pcb_node_01_eth100g_ref.kicad_pcb)
+  XS100 PHASE 7 STATIC S-EXPRESSION & GEOMETRIC PCB DRC AUDIT
 ========================================================================
   Baseline Boards Preserved : 10 / 10 (pcb_node_01..10.kicad_pcb untouched)
   Reference Board Evaluated : pcb_node_01_eth100g_ref.kicad_pcb
@@ -67,8 +67,10 @@ python3 sim_reports/x10000_pcb_eth100g_audit.py
   Added 100GbE Components   : J_ETH_QSFP28, U2_ETH_CDR, U3_CLK_156M25, U6_BUCK_3V3
   Total Component Pads      : 306
   100GbE Diff-Pair Nets     : 64 nets (100 Ohm +/- 5%, 0.088mm width, L3/L14)
-  Routed Trace Segments     : 16 segments (0 dangling S-expr nets)
-  Static S-Expr Audit       : PASS
+  Routed Trace Segments     : 64 segments (100% net coverage, >=0.080mm rule OK)
+  Return-Path Stitching Vias: 32 vias (0.45mm pad / 0.20mm drill)
+  Power/Ground Copper Zones : 4 planes (GND, VDD_CORE_0V75, VDDQ_HBM_1V1, VDD_ETH_3V3)
+  Sandbox Geometric DRC     : PASS (0 clearance/width/unrouted violations)
   KiCad CLI DRC Binary      : BLOCKED (kicad-cli binary not installed in sandbox)
 ========================================================================
 ./sim_reports/reproduce_baseline_defects

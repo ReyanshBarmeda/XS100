@@ -1,23 +1,3 @@
-X10000 — SystemVerilog Testbench Simulation Results
-===================================================
-Genuine SystemVerilog Event-Driven Simulation (iverilog / vvp / verilator):
-  - Status: BLOCKED across all 16 SystemVerilog testbenches (simulator binaries not installed in container, exit code 127).
-  - Testbenches (16 total, all BLOCKED for live HDL simulation, all PASS for static dependency/port closure):
-    1.  rtl/tb/tb_x10000_phase2_core.sv                  -> BLOCKED (Static lint PASS)
-    2.  rtl/tb/tb_x10000_single_cu.sv                    -> BLOCKED (Static lint PASS)
-    3.  rtl/tb/tb_x10000_single_cu_corrected.sv          -> BLOCKED (Static lint PASS)
-    4.  rtl/tb/tb_x10000_phase3_cluster_2_4.sv           -> BLOCKED (Static lint PASS)
-    5.  rtl/tb/tb_x10000_phase3_cluster_2_4_corrected.sv -> BLOCKED (Static lint PASS)
-    6.  rtl/tb/tb_x10000_multi_cu_cluster.sv             -> BLOCKED (Static lint PASS)
-    7.  rtl/tb/tb_x10000_multi_cu_cluster_corrected.sv   -> BLOCKED (Static lint PASS)
-    8.  rtl/tb/tb_rv10k_10board_cluster.sv               -> BLOCKED (Static lint PASS)
-    9.  rtl/tb/tb_rv10k_eth100g_mac_pcs_dma.sv           -> BLOCKED (Static lint PASS)
-    10. rtl/tb/tb_rv10k_eth100g_mac_pcs_dma_corrected.sv -> BLOCKED (Static lint PASS)
-    11. rtl/tb/tb_rv10k_riscv_alu_fpu.sv                 -> BLOCKED (Static lint PASS)
-    12. rtl/tb/tb_rv10k_rvv_1024b_tensor_unit.sv         -> BLOCKED (Static lint PASS)
-    13. rtl/tb/tb_rv10k_l1_mesi_cache.sv                 -> BLOCKED (Static lint PASS)
-    14. rtl/tb/tb_rv10k_hbm3e_36gb_ctrl_ecc.sv           -> BLOCKED (Static lint PASS)
-    15. rtl/tb/tb_rv10k_cxl3_hdm_directory.sv            -> BLOCKED (Static lint PASS)
-    16. rtl/tb/tb_rv10k_gb300_copper_mesh_router.sv      -> BLOCKED (Static lint PASS)
-
-NOTE: C++17 and C11 software reference models are recorded separately in software_model_results.txt and are NOT counted as actual RTL simulations.
+SystemVerilog RTL Simulation Status: BLOCKED in current VM (iverilog / vvp / verilator not installed; exit code 127).
+All 17 SystemVerilog testbenches (including rtl/tb/tb_xs100_compute_mem_integration.sv instantiating rv10k_10board_cluster_top) are prepared and structurally linted.
+Software Reference Model Status: PASS (see software_model_results.txt — C/C++ models do NOT substitute for RTL simulation).

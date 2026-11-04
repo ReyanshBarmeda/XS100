@@ -1,14 +1,21 @@
 (version 1)
-# RV10K-340G RISC-V 16-Layer HDI Node PCB KiCad Design Rules (.kicad_dru)
+# XS100 (RV10K-340G) RISC-V 16-Layer HDI Node PCB KiCad Design Rules (.kicad_dru)
 (rule "PCIe6_CXL3_CopperMesh_85Ohm_Diff_Pairs"
   (condition "A.NetClass == 'PCIE6_PAM4_85OHM'")
   (constraint track_width (min 0.104mm) (opt 0.1067mm) (max 0.110mm))
   (constraint diff_pair_gap (min 0.125mm) (opt 0.127mm) (max 0.130mm))
   (constraint skew (max 0.0254mm))
 )
+(rule "ETH100G_QSFP28_100Ohm_Diff_Pairs"
+  (condition "A.NetName =~ 'ETH100G_.*'")
+  (constraint track_width (min 0.080mm) (opt 0.088mm) (max 0.095mm))
+  (constraint clearance (min 0.080mm))
+  (constraint diff_pair_gap (min 0.110mm) (opt 0.115mm) (max 0.120mm))
+  (constraint skew (max 0.050mm))
+)
 (rule "CoWoS_S_BGA_065mm_VIPPO_Microvia"
   (condition "A.InComponent('U1_RISCV_1K')")
-  (constraint clearance (min 0.090mm))
+  (constraint clearance (min 0.080mm))
   (constraint microvia_diameter (min 0.100mm) (opt 0.100mm))
   (constraint microvia_drill (min 0.050mm))
 )

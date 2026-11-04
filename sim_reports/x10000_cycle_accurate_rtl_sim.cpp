@@ -35,7 +35,7 @@ static uint64_t compute_secded(const Vec1024& line) {
     return syn;
 }
 
-// Cycle-accurate model of `rv10k_hbm3e_36gb_ctrl_ecc.sv`
+// Cycle-accurate model of `rv10k_hbm3e_36gb_ctrl_ecc.sv` (with 16-dword write strobe `req_wstrb`)
 struct Hbm3eCtrlRtl {
     std::map<uint32_t, Vec1024> mem_array;
     std::map<uint32_t, uint64_t> ecc_array;
@@ -61,7 +61,7 @@ struct Hbm3eCtrlRtl {
     }
 
     void tick(bool req_valid, bool req_we, uint64_t req_offset_addr, uint16_t req_id,
-              const Vec1024& req_wdata, uint8_t inject_ecc = 0) {
+              const Vec1024& req_wdata, uint8_t inject_ecc = 0, uint16_t req_wstrb = 0xFFFFU) {
         rsp_valid  = false;
         addr_error = false;
         ecc_sec    = false;
@@ -72,13 +72,20 @@ struct Hbm3eCtrlRtl {
             addr_error = true;
             rsp_id     = req_id;
             rsp_rdata.fill(0);
-            rsp_valid  = !req_we;
+            rsp_valid  = true;
             return;
         }
         uint32_t line_idx = uint32_t((req_offset_addr >> 7) & 0xFFFFFU);
         if (req_we) {
-            mem_array[line_idx] = req_wdata;
-            ecc_array[line_idx] = compute_secded(req_wdata);
+            Vec1024 merged = mem_array[line_idx];
+            for (int w = 0; w < 16; ++w) {
+                if ((req_wstrb >> w) & 1U) {
+                    merged[w * 2]     = req_wdata[w * 2];
+                    merged[w * 2 + 1] = req_wdata[w * 2 + 1];
+                }
+            }
+            mem_array[line_idx] = merged;
+            ecc_array[line_idx] = compute_secded(merged);
             write_count[line_idx]++;
             total_writes++;
         } else {
@@ -102,7 +109,7 @@ struct Hbm3eCtrlRtl {
     }
 };
 
-// Cycle-accurate model of `rv10k_l1_mesi_cache.sv`
+// Cycle-accurate model of `rv10k_l1_mesi_cache.sv` (with `wstrb[15:0]` and `miss_snoop_hit_q`)
 struct L1MesiCacheRtl {
     enum State { ST_IDLE = 0, ST_MEM_REQ = 1, ST_WAIT_RSP = 2 };
     State state_q = ST_IDLE;
@@ -116,6 +123,8 @@ struct L1MesiCacheRtl {
     uint8_t  miss_rd_q   = 0;
     bool     miss_we_q   = false;
     Vec1024  miss_wdata_q{};
+    uint16_t miss_wstrb_q = 0xFFFFU;
+    bool     miss_snoop_hit_q = false;
 
     // Outputs to Core
     bool    core_req_ready() const { return state_q == ST_IDLE; }
@@ -123,12 +132,14 @@ struct L1MesiCacheRtl {
     uint8_t core_rsp_rd = 0;
     bool    core_rsp_valid = false;
     bool    core_store_done = false;
+    bool    core_rsp_err = false;
 
     // Outputs to Memory / NoC
     uint64_t mem_req_addr = 0;
     bool     mem_req_valid = false;
     bool     mem_req_we = false;
     Vec1024  mem_req_wdata{};
+    uint16_t mem_req_wstrb = 0xFFFFU;
     bool     snoop_inv_ack = false;
 
     uint64_t hits = 0;
@@ -139,36 +150,56 @@ struct L1MesiCacheRtl {
         tag_ram.fill(0);
         mesi_ram.fill(0);
         for (auto& l : data_ram) l.fill(0);
+        miss_snoop_hit_q = false;
         core_rsp_valid = false;
         core_store_done = false;
+        core_rsp_err = false;
         mem_req_valid = false;
         mem_req_we = false;
+        mem_req_wstrb = 0xFFFFU;
         snoop_inv_ack = false;
     }
 
     void tick(bool core_req_valid, bool core_req_we, uint64_t core_req_addr, uint8_t core_req_rd,
               const Vec1024& core_req_wdata, bool mem_req_ready, bool mem_rsp_valid,
-              const Vec1024& mem_rsp_rdata, bool snoop_inv_valid = false, uint64_t snoop_inv_addr = 0) {
+              const Vec1024& mem_rsp_rdata, bool snoop_inv_valid = false, uint64_t snoop_inv_addr = 0,
+              uint16_t core_req_wstrb = 0xFFFFU, bool mem_rsp_err = false, bool core_req_abort = false) {
         core_rsp_valid  = false;
         core_store_done = false;
+        core_rsp_err    = false;
 
         uint8_t  snoop_set = (snoop_inv_addr >> 7) & 0x3F;
         uint64_t snoop_tag = snoop_inv_addr >> 13;
-        if (snoop_inv_valid && mesi_ram[snoop_set] != 0 && tag_ram[snoop_set] == snoop_tag) {
-            mesi_ram[snoop_set] = 0;
+        bool snoop_resident = snoop_inv_valid && (mesi_ram[snoop_set] != 0) && (tag_ram[snoop_set] == snoop_tag);
+        bool snoop_inflight = snoop_inv_valid && (state_q != ST_IDLE) && (snoop_set == miss_set_q) && (snoop_tag == miss_tag_q);
+
+        if (snoop_resident || snoop_inflight) {
+            if (snoop_resident) mesi_ram[snoop_set] = 0;
+            if (snoop_inflight) miss_snoop_hit_q = true;
             snoop_inv_ack = true;
         } else {
             snoop_inv_ack = false;
         }
 
+        if (core_req_abort && state_q != ST_IDLE) {
+            mem_req_valid = false;
+            mem_req_we = false;
+            miss_snoop_hit_q = false;
+            mesi_ram[miss_set_q] = 0;
+            state_q = ST_IDLE;
+            return;
+        }
+
         uint8_t  req_set = (core_req_addr >> 7) & 0x3F;
         uint64_t req_tag = core_req_addr >> 13;
         bool cache_hit = (mesi_ram[req_set] != 0) && (tag_ram[req_set] == req_tag);
+        bool full_write = (core_req_wstrb == 0xFFFFU);
 
         switch (state_q) {
             case ST_IDLE:
+                miss_snoop_hit_q = false;
                 if (core_req_valid) {
-                    if (!core_req_we && cache_hit) {
+                    if (!core_req_we && cache_hit && !(snoop_resident && snoop_set == req_set)) {
                         hits++;
                         core_rsp_valid = true;
                         core_rsp_rdata = data_ram[req_set];
@@ -181,14 +212,24 @@ struct L1MesiCacheRtl {
                         miss_rd_q     = core_req_rd;
                         miss_we_q     = core_req_we;
                         miss_wdata_q  = core_req_wdata;
+                        miss_wstrb_q  = core_req_wstrb;
+                        miss_snoop_hit_q = snoop_inv_valid && (snoop_set == req_set) && (snoop_tag == req_tag);
                         mem_req_addr  = core_req_addr;
                         mem_req_we    = core_req_we;
                         mem_req_wdata = core_req_wdata;
+                        mem_req_wstrb = core_req_wstrb;
                         mem_req_valid = true;
-                        if (core_req_we) {
-                            tag_ram[req_set]  = req_tag;
-                            data_ram[req_set] = core_req_wdata;
-                            mesi_ram[req_set] = 3; // Modified
+                        if (core_req_we && (full_write || cache_hit)) {
+                            tag_ram[req_set] = req_tag;
+                            for (int w = 0; w < 16; ++w) {
+                                if ((core_req_wstrb >> w) & 1U) {
+                                    data_ram[req_set][w * 2]     = core_req_wdata[w * 2];
+                                    data_ram[req_set][w * 2 + 1] = core_req_wdata[w * 2 + 1];
+                                }
+                            }
+                            if (!miss_snoop_hit_q) {
+                                mesi_ram[req_set] = 3; // Modified
+                            }
                         }
                         state_q = ST_MEM_REQ;
                     }
@@ -199,7 +240,14 @@ struct L1MesiCacheRtl {
                 if (mem_req_ready) {
                     mem_req_valid = false;
                     if (miss_we_q) {
-                        core_store_done = true;
+                        if (mem_rsp_err) {
+                            mesi_ram[miss_set_q] = 0;
+                            core_rsp_err = true;
+                        } else {
+                            if (miss_snoop_hit_q || snoop_inflight) mesi_ram[miss_set_q] = 0;
+                            core_store_done = true;
+                        }
+                        miss_snoop_hit_q = false;
                         state_q = ST_IDLE;
                     } else {
                         state_q = ST_WAIT_RSP;
@@ -208,13 +256,21 @@ struct L1MesiCacheRtl {
                 break;
 
             case ST_WAIT_RSP:
-                if (mem_rsp_valid) {
+                if (mem_rsp_err) {
+                    mesi_ram[miss_set_q] = 0;
+                    core_rsp_rdata.fill(0);
+                    core_rsp_rd    = miss_rd_q;
+                    core_rsp_err   = true;
+                    miss_snoop_hit_q = false;
+                    state_q        = ST_IDLE;
+                } else if (mem_rsp_valid) {
                     tag_ram[miss_set_q]  = miss_tag_q;
                     data_ram[miss_set_q] = mem_rsp_rdata;
-                    mesi_ram[miss_set_q] = 1; // Shared
+                    mesi_ram[miss_set_q] = (miss_snoop_hit_q || snoop_inflight) ? 0 : 1; // Shared unless snooped
                     core_rsp_rdata       = mem_rsp_rdata;
                     core_rsp_rd          = miss_rd_q;
                     core_rsp_valid       = true;
+                    miss_snoop_hit_q     = false;
                     state_q              = ST_IDLE;
                 }
                 break;
@@ -233,6 +289,7 @@ struct GpuComputeUnitRtl {
     std::array<Vec1024, 32>  vrf_v{};
     uint32_t v0_mask_q = 0xFFFFFFFFU;
     bool     latched_load_is_vec = true;
+    uint8_t  latched_load_word_idx = 0;
     bool     exception_flag = false;
     uint16_t fpu_active_lanes = 0;
     uint64_t retired_insts = 0;
@@ -259,6 +316,8 @@ struct GpuComputeUnitRtl {
         gpr_x.fill(0);
         for (auto& v : vrf_v) v.fill(0);
         v0_mask_q = 0xFFFFFFFFU;
+        latched_load_is_vec = true;
+        latched_load_word_idx = 0;
         exception_flag = false;
         fpu_active_lanes = 0;
         alu_done_q = false;
@@ -287,6 +346,7 @@ struct GpuComputeUnitRtl {
         uint64_t l1_req_addr = 0;
         uint8_t  l1_req_rd   = 0;
         Vec1024  l1_req_wdata{};
+        uint16_t l1_req_wstrb = 0xFFFFU;
 
         // Decode ir_q
         uint8_t opcode = ir_q & 0x7F;
@@ -302,6 +362,7 @@ struct GpuComputeUnitRtl {
         int32_t b_raw = (((ir_q >> 31) & 1) << 12) | (((ir_q >> 7) & 1) << 11) |
                         (((ir_q >> 25) & 0x3F) << 5) | (((ir_q >> 8) & 0xF) << 1);
         int64_t imm_b = int64_t((b_raw << 19) >> 19);
+        int64_t imm_u = int64_t(int32_t(ir_q & 0xFFFFF000U));
 
         uint64_t rs1_val = (rs1 == 0) ? 0 : gpr_x[rs1];
         uint64_t rs2_val = (rs2 == 0) ? 0 : gpr_x[rs2];
@@ -325,17 +386,30 @@ struct GpuComputeUnitRtl {
             case CU_EXECUTE: {
                 retired_insts++;
                 if (opcode == 0x13 || opcode == 0x33) { // OP_IMM or OP
-                    uint64_t op2 = (opcode == 0x13) ? uint64_t(imm_i) : rs2_val;
+                    bool is_imm = (opcode == 0x13);
+                    bool is_shift_imm = is_imm && (funct3 == 1 || funct3 == 5);
+                    uint64_t op2 = is_imm ? (is_shift_imm ? uint64_t((ir_q >> 20) & 0x3F) : uint64_t(imm_i)) : rs2_val;
+                    bool is_sra_sub = ((!is_imm) && ((funct7 & 0x20) != 0)) || (is_imm && funct3 == 5 && ((funct7 & 0x20) != 0));
                     uint64_t res = 0;
-                    if (opcode == 0x33 && (funct7 & 1)) {
-                        res = rs1_val * op2;
+                    if (!is_imm && (funct7 & 1)) {
+                        bool div_zero = (op2 == 0);
+                        bool div_ovf  = (rs1_val == 0x8000000000000000ULL && op2 == 0xFFFFFFFFFFFFFFFFULL);
+                        switch (funct3) {
+                            case 0: res = rs1_val * op2; break;
+                            case 4: res = div_zero ? ~0ULL : (div_ovf ? 0x8000000000000000ULL : uint64_t(int64_t(rs1_val) / int64_t(op2))); break;
+                            case 5: res = div_zero ? ~0ULL : (rs1_val / op2); break;
+                            case 6: res = div_zero ? rs1_val : (div_ovf ? 0ULL : uint64_t(int64_t(rs1_val) % int64_t(op2))); break;
+                            case 7: res = div_zero ? rs1_val : (rs1_val % op2); break;
+                            default: res = rs1_val * op2; break;
+                        }
                     } else {
                         switch (funct3) {
-                            case 0: res = (opcode == 0x33 && (funct7 & 0x20)) ? (rs1_val - op2) : (rs1_val + op2); break;
+                            case 0: res = (!is_imm && is_sra_sub) ? (rs1_val - op2) : (rs1_val + op2); break;
                             case 1: res = rs1_val << (op2 & 0x3F); break;
                             case 2: res = (int64_t(rs1_val) < int64_t(op2)) ? 1 : 0; break;
+                            case 3: res = (rs1_val < op2) ? 1 : 0; break;
                             case 4: res = rs1_val ^ op2; break;
-                            case 5: res = rs1_val >> (op2 & 0x3F); break;
+                            case 5: res = is_sra_sub ? uint64_t(int64_t(rs1_val) >> (op2 & 0x3F)) : (rs1_val >> (op2 & 0x3F)); break;
                             case 6: res = rs1_val | op2; break;
                             case 7: res = rs1_val & op2; break;
                             default: res = rs1_val + op2; break;
@@ -346,14 +420,26 @@ struct GpuComputeUnitRtl {
                     alu_res_q  = res;
                     pc_q += 4;
                     state_q = CU_FETCH;
+                } else if (opcode == 0x37) { // LUI
+                    if (rd != 0) gpr_x[rd] = uint64_t(imm_u);
+                    pc_q += 4;
+                    state_q = CU_FETCH;
+                } else if (opcode == 0x17) { // AUIPC
+                    if (rd != 0) gpr_x[rd] = pc_q + uint64_t(imm_u);
+                    pc_q += 4;
+                    state_q = CU_FETCH;
                 } else if (opcode == 0x63) { // BRANCH
                     bool taken = false;
                     if (funct3 == 0) taken = (rs1_val == rs2_val);
                     else if (funct3 == 1) taken = (rs1_val != rs2_val);
                     else if (funct3 == 4) taken = (int64_t(rs1_val) < int64_t(rs2_val));
                     else if (funct3 == 5) taken = (int64_t(rs1_val) >= int64_t(rs2_val));
+                    else if (funct3 == 6) taken = (rs1_val < rs2_val);
+                    else if (funct3 == 7) taken = (rs1_val >= rs2_val);
                     pc_q = taken ? uint64_t(int64_t(pc_q) + imm_b) : (pc_q + 4);
                     state_q = CU_FETCH;
+                } else if (opcode == 0x0F) { // FENCE -> Workgroup Barrier
+                    state_q = CU_BARRIER;
                 } else if (opcode == 0x03 || opcode == 0x23) { // LOAD or STORE
                     bool is_st = (opcode == 0x23);
                     uint64_t addr = uint64_t(int64_t(rs1_val) + (is_st ? imm_s : imm_i));
@@ -365,9 +451,13 @@ struct GpuComputeUnitRtl {
                         l1_req_we    = is_st;
                         l1_req_addr  = addr;
                         l1_req_rd    = rd;
-                        latched_load_is_vec = (funct3 == 6);
-                        if (funct3 == 6) l1_req_wdata = vrf_v[rs2];
-                        else {
+                        latched_load_is_vec   = (funct3 == 6);
+                        latched_load_word_idx = uint8_t((addr >> 3) & 0xF);
+                        if (funct3 == 6) {
+                            l1_req_wdata = vrf_v[rs2];
+                            l1_req_wstrb = 0xFFFFU;
+                        } else {
+                            l1_req_wstrb = uint16_t(1U << ((addr >> 3) & 0xF));
                             for (int i = 0; i < 16; ++i) {
                                 l1_req_wdata[i * 2]     = uint32_t(rs2_val & 0xFFFFFFFFULL);
                                 l1_req_wdata[i * 2 + 1] = uint32_t(rs2_val >> 32);
@@ -385,8 +475,10 @@ struct GpuComputeUnitRtl {
                         uint32_t b = vrf_v[rs2][lane];
                         uint32_t c = vrf_v[rd][lane];
                         if (funct3 == 5) { // VMSLT.VV -> writes predication mask v0_mask_q
-                            if (int32_t(a) < int32_t(b)) pred_mask_q |= (1U << lane);
-                            else                         pred_mask_q &= ~(1U << lane);
+                            if (lane_en) {
+                                if (int32_t(a) < int32_t(b)) pred_mask_q |= (1U << lane);
+                                else                         pred_mask_q &= ~(1U << lane);
+                            }
                         } else if (lane_en) {
                             switch (funct3) {
                                 case 0: vec_res_q[lane] = a + b; break;
@@ -418,8 +510,8 @@ struct GpuComputeUnitRtl {
                         state_q = CU_FETCH;
                     }
                 } else {
-                    pc_q += 4;
-                    state_q = CU_FETCH;
+                    exception_flag = true;
+                    state_q = CU_DONE;
                 }
                 break;
             }
@@ -445,13 +537,17 @@ struct GpuComputeUnitRtl {
 
         // Tick L1 Cache
         l1.tick(l1_req_valid, l1_req_we, l1_req_addr, l1_req_rd, l1_req_wdata,
-                mem_req_ready, mem_rsp_valid, mem_rsp_rdata, snoop_inv_valid, snoop_inv_addr);
+                mem_req_ready, mem_rsp_valid, mem_rsp_rdata, snoop_inv_valid, snoop_inv_addr, l1_req_wstrb);
 
         if (state_q == CU_WAIT_MEM) {
-            if (l1.core_rsp_valid) {
+            if (l1.core_rsp_err) {
+                exception_flag = true;
+                state_q = CU_DONE;
+            } else if (l1.core_rsp_valid) {
                 if (latched_load_is_vec) vrf_v[l1.core_rsp_rd] = l1.core_rsp_rdata;
                 else if (l1.core_rsp_rd != 0) {
-                    gpr_x[l1.core_rsp_rd] = (uint64_t(l1.core_rsp_rdata[1]) << 32) | l1.core_rsp_rdata[0];
+                    uint8_t w = latched_load_word_idx & 0xF;
+                    gpr_x[l1.core_rsp_rd] = (uint64_t(l1.core_rsp_rdata[w * 2 + 1]) << 32) | l1.core_rsp_rdata[w * 2];
                 }
                 pc_q += 4;
                 state_q = CU_FETCH;
@@ -525,27 +621,6 @@ int main() {
     hbm.mem_array[4] = vecB; // 0x200 >> 7 = 4
     hbm.ecc_array[4] = compute_secded(vecB);
 
-    // Kernel 1 (PC=0):
-    //   0: addi x3, x0, 0x100       (Base A)
-    //   1: addi x4, x0, 0x200       (Base B)
-    //   2: addi x5, x0, 0x300       (Base C = A + B)
-    //   3: addi x6, x0, 0x400       (Base D = A * B + C FMA)
-    //   4: addi x7, x0, 0x500       (Base E = Predicated Vector Add where A[i] < 160)
-    //   5: vle32.v v1, (x3)         (Load 32 lanes of A)
-    //   6: vle32.v v2, (x4)         (Load 32 lanes of B)
-    //   7: vadd.vv v3, v1, v2       (Unmasked 32-lane C[i] = A[i] + B[i])
-    //   8: vse32.v v3, (x5)         (Store C to 0x300)
-    //   9: vfmacc.vv v3, v1, v2     (32-lane FMA: v3[i] = A[i]*B[i] + C[i])
-    //  10: vse32.v v3, (x6)         (Store D to 0x400)
-    //  11: vmslt.vv v0, v1, v2      (Predication test: set mask where v1[i] < v2[i] -> lanes 0..0 since 3 < 7, 13 > 11)
-    //  12: vadd.vv v4, v1, v2 (masked by v0.t: vm=0)
-    //  13: vse32.v v4, (x7)         (Store predicated result E to 0x500)
-    //  14: addi x8, x0, 3           (Scalar loop counter = 3)
-    //  15: addi x9, x0, 0           (Accumulator = 0)
-    //  16: addi x9, x9, 10          (Loop body: x9 += 10)
-    //  17: addi x8, x8, -1          (x8--)
-    //  18: bne  x8, x0, -8          (Branch back to 16 if x8 != 0)
-    //  19: ebreak                   (Kernel complete)
     std::vector<uint32_t> rom1 = {
         enc_i(0x13, 3, 0, 0, 0x100),
         enc_i(0x13, 4, 0, 0, 0x200),
@@ -574,7 +649,7 @@ int main() {
         bool start_pulse = (cycle == 0);
         bool prev_rsp_valid = hbm.rsp_valid;
         Vec1024 prev_rsp_rdata = hbm.rsp_rdata;
-        hbm.tick(cu.l1.mem_req_valid, cu.l1.mem_req_we, cu.l1.mem_req_addr, 0, cu.l1.mem_req_wdata);
+        hbm.tick(cu.l1.mem_req_valid, cu.l1.mem_req_we, cu.l1.mem_req_addr, 0, cu.l1.mem_req_wdata, 0, cu.l1.mem_req_wstrb);
         cu.tick(start_pulse, 0, rom1, true, true, prev_rsp_valid, prev_rsp_rdata);
 
         vcd << "#" << (cycle * 2) << "\n1!\n"
@@ -681,29 +756,10 @@ int main() {
             a[lane] = uint32_t((u + 1) * 1000 + lane * 5);
             b[lane] = uint32_t((u + 1) * 100 + lane * 2 + 1);
         }
-        // Base A = 0x1000 + u*128 (line_idx = 32 + u)
-        // Base B = 0x2000 + u*128 (line_idx = 64 + u)
-        // Base C = 0x3000 + u*128 (line_idx = 96 + u)
         cluster_hbm.mem_array[32 + u] = a;
         cluster_hbm.mem_array[64 + u] = b;
     }
 
-    // Multi-CU Kernel Program (uses `csrr x1, mhartid` so every CU computes its own slice + barrier sync):
-    //   0: csrr x1, mhartid         (x1 = CU ID 0..3)
-    //   1: slli x2, x1, 7           (x2 = CU_ID * 128 bytes)
-    //   2: addi x3, x0, 0x400       (x3 = 0x400)
-    //   3: slli x3, x3, 2           (x3 = 0x1000 = Base A)
-    //   4: slli x4, x3, 1           (x4 = 0x2000 = Base B)
-    //   5: add  x5, x3, x4          (x5 = 0x3000 = Base C)
-    //   6: add  x3, x3, x2          (x3 = &A[cu])
-    //   7: add  x4, x4, x2          (x4 = &B[cu])
-    //   8: add  x5, x5, x2          (x5 = &C[cu])
-    //   9: vle32.v v1, (x3)         (Concurrent load A[cu])
-    //  10: vle32.v v2, (x4)         (Concurrent load B[cu])
-    //  11: vadd.vv v3, v1, v2       (32-lane SIMT add)
-    //  12: ecall                    (Workgroup barrier across all 4 CUs before writing output)
-    //  13: vse32.v v3, (x5)         (Concurrent store C[cu])
-    //  14: ebreak
     std::vector<uint32_t> multi_cu_rom = {
         enc_i(0x73, 1, 2, 0, 0xF14), // csrr x1, mhartid
         enc_i(0x13, 2, 1, 1, 7),     // slli x2, x1, 7
@@ -715,13 +771,12 @@ int main() {
         enc_r(0x33, 4, 0, 4, 2, 0),  // add  x4, x4, x2
         enc_r(0x33, 5, 0, 5, 2, 0),  // add  x5, x5, x2
         enc_i(0x03, 1, 6, 3, 0),     // vle32.v v1, (x3)
-        enc_i(0x03, 6, 6, 4, 0),     // wait: rd=2 -> enc_i(0x03, 2, 6, 4, 0)
+        enc_i(0x03, 2, 6, 4, 0),     // vle32.v v2, (x4)
         enc_r(0x57, 3, 0, 1, 2, 1),  // vadd.vv v3, v1, v2
         enc_i(0x73, 0, 0, 0, 0),     // ecall (Workgroup Barrier)
         enc_s(0x23, 6, 5, 3, 0),     // vse32.v v3, (x5)
         enc_i(0x73, 0, 0, 0, 1)      // ebreak
     };
-    multi_cu_rom[10] = enc_i(0x03, 2, 6, 4, 0); // vle32.v v2, (x4)
 
     std::ofstream vcd_multi("sim_reports/x10000_multi_cu_cluster.vcd");
     vcd_multi << "$date 2026-10-22 $end\n$version X10000 Multi-CU Cluster Simulator $end\n"
@@ -738,16 +793,14 @@ int main() {
     int m_cycle = 0;
     for (; m_cycle < 600; ++m_cycle) {
         bool start_pulse = (m_cycle == 0);
-        // Check workgroup barrier across all 4 CUs
         bool all_barrier = true;
         bool all_done    = true;
         for (int u = 0; u < NUM_CUS; ++u) {
-            if (!cluster_cus[u].barrier_wait()) all_barrier = false;
+            if (!(cluster_cus[u].barrier_wait() || cluster_cus[u].kernel_done())) all_barrier = false;
             if (!cluster_cus[u].kernel_done())  all_done    = false;
         }
         if (all_done) break;
 
-        // Work-conserving round-robin NoC arbiter across the 4 CUs
         bool grant_found = false;
         uint8_t grant_id = rr_ptr_q;
         for (int k = 0; k < NUM_CUS; ++k) {
@@ -763,19 +816,18 @@ int main() {
             arbiter_grants++;
         }
 
-        // Capture previous cycle's HBM response before ticking HBM with new request
         bool     prev_rsp_valid = cluster_hbm.rsp_valid;
         uint16_t prev_rsp_id    = cluster_hbm.rsp_id;
         Vec1024  prev_rsp_data  = cluster_hbm.rsp_rdata;
 
-        // Tick HBM with granted CU's request
         cluster_hbm.tick(grant_found,
                          grant_found ? cluster_cus[grant_id].l1.mem_req_we : false,
                          grant_found ? cluster_cus[grant_id].l1.mem_req_addr : 0ULL,
                          grant_id,
-                         grant_found ? cluster_cus[grant_id].l1.mem_req_wdata : Vec1024{});
+                         grant_found ? cluster_cus[grant_id].l1.mem_req_wdata : Vec1024{},
+                         0,
+                         grant_found ? cluster_cus[grant_id].l1.mem_req_wstrb : uint16_t(0xFFFFU));
 
-        // Tick all 4 CUs concurrently
         for (int u = 0; u < NUM_CUS; ++u) {
             bool cu_mem_ready = grant_found && (grant_id == u);
             bool cu_rsp_valid = prev_rsp_valid && (prev_rsp_id == u);
@@ -810,11 +862,6 @@ int main() {
     // =========================================================================
     // PART 3: 10-BOARD CLUSTER CXL 3.0 DIRECTORY ROUTING & SNOOP COHERENCY TEST
     // =========================================================================
-    // Verify across all 10 boards (NODE_01..NODE_10, 34 GB per board = 340 GB):
-    //   1. Each board's CXL 3.0 HDM directory decodes local vs. remote 34 GB slices
-    //   2. Remote writes from Board b to Board (b+1)%10 route across the GB300
-    //      Copper Mesh Router, update remote HBM3E, and trigger hardware MESI
-    //      back-invalidation snoop (`snoop_inv_ack`) on peer L1 caches.
     std::array<Hbm3eCtrlRtl, 10> board_hbm;
     std::array<L1MesiCacheRtl, 10> board_l1;
     for (int b = 0; b < 10; ++b) {
@@ -830,7 +877,6 @@ int main() {
         int dst_board = (src_board + 1) % 10;
         uint64_t remote_global_addr = uint64_t(dst_board) * SLICE_BYTES + 0x2000ULL;
 
-        // First, dst_board L1 cache loads line 0x2000 into MESI Shared state
         Vec1024 init_line{};
         init_line[0] = uint32_t(0x1000 + dst_board);
         board_hbm[dst_board].mem_array[0x2000 >> 7] = init_line;
@@ -839,7 +885,6 @@ int main() {
         board_l1[dst_board].tick(false, false, 0x2000ULL, 1, Vec1024{}, true, true, init_line);
         assert(board_l1[dst_board].mesi_ram[(0x2000 >> 7) & 0x3F] == 1); // MESI_S
 
-        // Now src_board issues a remote coherent write to `remote_global_addr`
         int decoded_node = 0;
         uint64_t decoded_offset = remote_global_addr;
         for (int n = 9; n >= 0; --n) {
@@ -854,7 +899,6 @@ int main() {
         Vec1024 new_payload{};
         for (int l = 0; l < 32; ++l) new_payload[l] = uint32_t((src_board + 1) * 10000 + l);
 
-        // Route over GB300 Copper Mesh Router to dst_board HBM3E and snoop dst_board L1
         cross_board_flits++;
         board_hbm[decoded_node].tick(true, true, decoded_offset, src_board, new_payload);
         board_l1[decoded_node].tick(false, false, 0, 0, Vec1024{}, true, false, Vec1024{}, true, decoded_offset);
@@ -862,7 +906,6 @@ int main() {
         assert(board_l1[decoded_node].mesi_ram[(0x2000 >> 7) & 0x3F] == 0); // Invalidated to MESI_I
         snoop_invalidations++;
 
-        // Subsequent read on dst_board fetches the updated line written by src_board
         board_hbm[decoded_node].tick(true, false, decoded_offset, dst_board, Vec1024{});
         assert(board_hbm[decoded_node].rsp_valid && board_hbm[decoded_node].rsp_rdata[0] == new_payload[0]);
     }

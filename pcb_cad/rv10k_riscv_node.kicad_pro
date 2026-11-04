@@ -5,8 +5,8 @@
         "board_outline_line_width": 0.15
       },
       "rules": {
-        "min_clearance": 0.09,
-        "min_track_width": 0.104,
+        "min_clearance": 0.08,
+        "min_track_width": 0.08,
         "min_microvia_diameter": 0.1,
         "min_microvia_drill": 0.05
       }
@@ -17,5 +17,5 @@
     "filename": "rv10k_riscv_node.kicad_pro",
     "version": 1
   },
-  "project_name": "RV10K-340G Modular 1,000-Core RISC-V + 36GB HBM3E Node Blade (1 of 10)"
+  "project_name": "XS100 (RV10K-340G) Modular 1,000-Core RISC-V + 36GB HBM3E + 100GbE Node Blade (1 of 10)"
 }

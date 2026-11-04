@@ -1,7 +1,7 @@
 $ make iverilog-sim
 Exit Code: 2
 --- STDOUT ---
-iverilog -g2012 -s tb_xs100_compute_mem_integration -o sim_reports/tb_xs100_compute_mem_integration.vvp rtl/include/rv10k_pkg.sv rtl/core/rv10k_riscv_alu_fpu.sv rtl/core/rv10k_rvv_1024b_tensor_unit.sv rtl/core/rv10k_l1_mesi_cache.sv rtl/core/rv10k_riscv_rvv_core.sv rtl/cluster/rv10k_250core_tile_cluster.sv rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv rtl/interconnect/rv10k_cxl3_hdm_directory.sv rtl/interconnect/rv10k_gb300_copper_mesh_router.sv rtl/interconnect/rv10k_eth100g_mac_pcs_dma.sv rtl/tb/tb_xs100_compute_mem_integration.sv && vvp sim_reports/tb_xs100_compute_mem_integration.vvp
+iverilog -g2012 -s tb_xs100_compute_mem_integration -o sim_reports/tb_xs100_compute_mem_integration.vvp rtl/include/rv10k_pkg.sv rtl/core/rv10k_riscv_alu_fpu.sv rtl/core/rv10k_rvv_1024b_tensor_unit.sv rtl/core/rv10k_l1_mesi_cache.sv rtl/core/rv10k_riscv_rvv_core.sv rtl/cluster/rv10k_250core_tile_cluster.sv rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv rtl/interconnect/rv10k_cxl3_hdm_directory.sv rtl/interconnect/rv10k_gb300_copper_mesh_router.sv rtl/interconnect/rv10k_eth100g_mac_pcs_dma.sv rtl/interconnect/rv10k_pcie6_pam4_phy_mac.sv rtl/soc/rv10k_riscv_1k_node_soc.sv rtl/top/rv10k_10board_cluster_top.sv rtl/tb/tb_xs100_compute_mem_integration.sv && vvp sim_reports/tb_xs100_compute_mem_integration.vvp
 --- STDERR ---
 /bin/sh: 1: iverilog: not found
-make: *** [Makefile:96: iverilog-sim] Error 127
+make: *** [Makefile:97: iverilog-sim] Error 127
