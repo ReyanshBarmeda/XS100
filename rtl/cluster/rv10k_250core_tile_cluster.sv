@@ -66,8 +66,11 @@ module rv10k_250core_tile_cluster #(
   logic [15:0]             core_lanes     [0:ACTIVE_CORES-1];
 
   // Release workgroup barrier when all non-halted cores reach barrier (or if any core faults)
-  wire all_at_barrier     = &(core_barrier | core_done);
-  assign cluster_all_done = (&core_done);
+  // Cores disabled by efuse_core_enable_mask are held in reset and never reach a barrier or
+  // CU_DONE, so they must not block barrier release or cluster_all_done.
+  wire [ACTIVE_CORES-1:0] core_disabled = ~efuse_core_enable_mask[ACTIVE_CORES-1:0];
+  wire all_at_barrier     = &(core_barrier | core_done | core_disabled);
+  assign cluster_all_done = (&(core_done | core_disabled));
 
   // Built-in Kernel Instruction ROM:
   //   - PC 0x00 (words 0..13) : Kernel 0 — Default Multi-Core SIMT Vector Add + ECALL Barrier
