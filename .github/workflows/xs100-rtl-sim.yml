@@ -1,0 +1,35 @@
+name: XS100 RTL simulation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [xs100-rtl-fixes]
+
+jobs:
+  sim:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install HDL tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog verilator yosys
+
+      - name: Static checks
+        run: make sv-lint synth-audit
+
+      - name: Verilator lint (informational)
+        run: make verilator-lint
+        continue-on-error: true
+
+      - name: iverilog testbenches
+        shell: bash
+        run: make iverilog-sim 2>&1 | tee sim.log
+
+      - name: Upload simulation log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xs100-sim-log
+          path: sim.log
