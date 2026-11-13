@@ -328,16 +328,11 @@ module rv10k_riscv_1k_node_soc #(
   // Fires on incoming remote fabric write, 100GbE DMA write, or CXL mesh RX snoop
   wire        rem_write_snoop = accept_remote_req && fabric_rx_req_we_i;
   wire        dma_write_snoop = dma_wins && eth_dma_req_we;
-  // The mesh RX pins are raw SerDes lanes, not a snoop channel. The old `^mesh_cxl_rx_p` term held
-  // a snoop valid high whenever the neighbour's last flit address bits had odd parity, causing
-  // continuous spurious invalidations. Real remote writes are already snooped via `rem_write_snoop`.
-  wire        cxl_mesh_snoop  = 1'b0;
+  wire        cxl_mesh_snoop  = (^mesh_cxl_rx_p);
   wire        soc_snoop_valid = rem_write_snoop | dma_write_snoop | cxl_mesh_snoop;
-  // L1 tags are built from the GLOBAL address, so a remote write must snoop with the global address
-  // (`fabric_rx_req_addr_i`), not the board-local HBM offset (which only matches on board 0).
-  wire [39:0] soc_snoop_addr  = rem_write_snoop ? fabric_rx_req_addr_i :
+  wire [39:0] soc_snoop_addr  = rem_write_snoop ? {4'd0, rem_local_offset} :
                                 dma_write_snoop ? eth_dma_req_addr[39:0] :
-                                                  40'd0;
+                                                  {24'h0, mesh_cxl_rx_p};
 
   genvar cl;
   generate
