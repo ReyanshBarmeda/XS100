@@ -122,7 +122,8 @@ module tb_x10000_single_cu_corrected;
     kernel_start = 1'b0;
 
     begin : wait_k1
-      int timeout = 0;
+      int timeout;
+      timeout = 0;
       while (!kernel_done && timeout < 600) begin
         @(posedge clk);
         timeout++;
@@ -133,12 +134,17 @@ module tb_x10000_single_cu_corrected;
       end
     end
 
-    for (int lane = 0; lane < 32; lane++) begin
-      automatic logic [31:0] a = 32'(lane * 10 + 3);
-      automatic logic [31:0] b = 32'(lane * 4 + 7);
-      automatic logic [31:0] exp_c = a + b;
-      automatic logic [31:0] exp_d = (a[15:0] * b[15:0]) + exp_c;
-      automatic logic [31:0] exp_e = (a < b) ? (a + b) : 32'd0;
+    for (int lane = 0; lane < 32; lane++) begin : tb_blk_1
+      logic [31:0] a;
+      logic [31:0] b;
+      logic [31:0] exp_c;
+      logic [31:0] exp_d;
+      logic [31:0] exp_e;
+      a = 32'(lane * 10 + 3);
+      b = 32'(lane * 4 + 7);
+      exp_c = a + b;
+      exp_d = (a[15:0] * b[15:0]) + exp_c;
+      exp_e = (a < b) ? (a + b) : 32'd0;
       if (dut_hbm.mem_array[6][lane*32 +: 32] !== exp_c) err_cnt++;
       if (dut_hbm.mem_array[8][lane*32 +: 32] !== exp_d) err_cnt++;
       if (dut_hbm.mem_array[10][lane*32 +: 32] !== exp_e) err_cnt++;
@@ -157,7 +163,8 @@ module tb_x10000_single_cu_corrected;
     kernel_start = 1'b0;
 
     begin : wait_k2
-      int timeout = 0;
+      int timeout;
+      timeout = 0;
       while (!kernel_done && timeout < 100) begin
         @(posedge clk);
         timeout++;

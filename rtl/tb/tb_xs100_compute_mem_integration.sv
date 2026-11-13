@@ -219,7 +219,8 @@ module tb_xs100_compute_mem_integration;
     // Suite 2: Default Auto-Started Multi-Cluster / Multi-Core SIMT Vector Add + ECALL Barrier
     // =========================================================================
     begin : wait_auto_kernel0
-      int c = 0;
+      int c;
+      c = 0;
       while (!node0_all_done && c < 2000) begin
         @(posedge clk_core);
         c++;
@@ -231,9 +232,11 @@ module tb_xs100_compute_mem_integration;
     end
 
     for (int cu = 0; cu < CORES_PER_NODE; cu++) begin
-      for (int lane = 0; lane < 32; lane++) begin
-        automatic logic [31:0] exp = 32'(cu * 100 + lane + 1) + 32'(cu * 10 + lane * 2);
-        automatic logic [31:0] got = dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[10 + cu][lane*32 +: 32];
+      for (int lane = 0; lane < 32; lane++) begin : tb_blk_1
+        logic [31:0] exp;
+        logic [31:0] got;
+        exp = 32'(cu * 100 + lane + 1) + 32'(cu * 10 + lane * 2);
+        got = dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[10 + cu][lane*32 +: 32];
         if (got !== exp) begin
           $display("[FAIL] Suite 2: CU %0d lane %0d mismatch (got %0d, exp %0d)", cu, lane, got, exp);
           err_cnt++;
@@ -352,7 +355,8 @@ module tb_xs100_compute_mem_integration;
     repeat (4) @(posedge clk_core);
     perst_n = 1'b1;
     begin : wait_post_rst_auto
-      int c = 0;
+      int c;
+      c = 0;
       while (!node0_all_done && c < 2000) begin @(posedge clk_core); c++; end
     end
     node0_inject_ecc = 2'b10; // 2-bit uncorrectable fault -> must assert exception_flag & not allocate L1
@@ -411,7 +415,8 @@ module tb_xs100_compute_mem_integration;
     repeat (6) @(posedge clk_core);
     perst_n = 1'b1;
     begin : wait_post_mid_rst
-      int c = 0;
+      int c;
+      c = 0;
       while (!node0_all_done && c < 2000) begin @(posedge clk_core); c++; end
       if (!node0_all_done || node0_any_exc) begin
         $display("[FAIL] Suite 13: Mid-transaction reset recovery kernel run failed");

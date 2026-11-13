@@ -86,7 +86,8 @@ module tb_x10000_multi_cu_cluster;
     @(posedge clk);
     cluster_start = 1'b0;
     begin : wait_done
-      int timeout = 0;
+      int timeout;
+      timeout = 0;
       while (!cluster_done && timeout < 2000) begin
         @(posedge clk);
         timeout++;
@@ -94,9 +95,11 @@ module tb_x10000_multi_cu_cluster;
       if (!cluster_done) $fatal(1, "[FAIL] tb_x10000_multi_cu_cluster timed out waiting for cluster_done");
     end
     for (int cu = 0; cu < 4; cu++) begin
-      for (int lane = 0; lane < 32; lane++) begin
-        automatic logic [31:0] exp = 32'(cu * 100 + lane) + 32'(cu * 10 + lane * 3);
-        automatic logic [31:0] got = dut_hbm.mem_array[10 + cu][lane*32 +: 32];
+      for (int lane = 0; lane < 32; lane++) begin : tb_blk_1
+        logic [31:0] exp;
+        logic [31:0] got;
+        exp = 32'(cu * 100 + lane) + 32'(cu * 10 + lane * 3);
+        got = dut_hbm.mem_array[10 + cu][lane*32 +: 32];
         if (got !== exp) $fatal(1, "[FAIL] CU %0d Lane %0d mismatch: got %0d, expected %0d", cu, lane, got, exp);
       end
     end

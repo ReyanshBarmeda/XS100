@@ -126,7 +126,8 @@ module tb_x10000_phase2_core;
     kernel_start = 1'b0;
 
     begin : wait_bar
-      int timeout = 0;
+      int timeout;
+      timeout = 0;
       while (!barrier_wait && timeout < 500) begin
         @(posedge clk);
         timeout++;
@@ -143,7 +144,8 @@ module tb_x10000_phase2_core;
     barrier_release = 1'b0;
 
     begin : wait_done1
-      int timeout = 0;
+      int timeout;
+      timeout = 0;
       while (!kernel_done && timeout < 500) begin
         @(posedge clk);
         timeout++;
@@ -155,9 +157,11 @@ module tb_x10000_phase2_core;
       err_cnt++;
     end
 
-    for (int lane = 0; lane < 32; lane++) begin
-      automatic logic [31:0] exp = 32'((lane + 10) * 2);
-      automatic logic [31:0] got = dut_hbm.mem_array[4][lane*32 +: 32];
+    for (int lane = 0; lane < 32; lane++) begin : tb_blk_1
+      logic [31:0] exp;
+      logic [31:0] got;
+      exp = 32'((lane + 10) * 2);
+      got = dut_hbm.mem_array[4][lane*32 +: 32];
       if (got !== exp) begin
         $display("[FAIL] Program 1 lane %0d mismatch: got %0d, expected %0d", lane, got, exp);
         err_cnt++;
@@ -177,7 +181,8 @@ module tb_x10000_phase2_core;
     kernel_start = 1'b0;
 
     begin : wait_done2
-      int timeout = 0;
+      int timeout;
+      timeout = 0;
       while (!kernel_done && timeout < 200) begin
         @(posedge clk);
         timeout++;

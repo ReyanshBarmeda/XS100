@@ -109,16 +109,19 @@ module tb_x10000_single_cu;
     kernel_start = 1'b0;
 
     begin : wait_done
-      int timeout = 0;
+      int timeout;
+      timeout = 0;
       while (!kernel_done && timeout < 2000) begin
         @(posedge clk);
         timeout++;
       end
       if (!kernel_done) $fatal(1, "[FAIL] tb_x10000_single_cu timed out waiting for kernel_done");
     end
-    for (int lane = 0; lane < 32; lane++) begin
-      automatic logic [31:0] expected = 32'(lane * 10 + 1) + 32'(lane * 2 + 5);
-      automatic logic [31:0] actual   = dut_hbm.mem_array[6][lane*32 +: 32];
+    for (int lane = 0; lane < 32; lane++) begin : tb_blk_1
+      logic [31:0] expected;
+      logic [31:0] actual;
+      expected = 32'(lane * 10 + 1) + 32'(lane * 2 + 5);
+      actual = dut_hbm.mem_array[6][lane*32 +: 32];
       if (actual !== expected) begin
         $fatal(1, "[FAIL] Lane %0d mismatch: got %0d, expected %0d", lane, actual, expected);
       end
