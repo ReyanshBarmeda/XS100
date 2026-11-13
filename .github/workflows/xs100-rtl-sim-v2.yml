@@ -54,3 +54,12 @@ jobs:
           path: |
             sim.log
             lint.log
+
+      - name: Fail if any testbench failed
+        if: always()
+        shell: bash
+        run: |
+          if [ -f failures.txt ] || grep -q "\[FAIL" sim.log; then
+            echo "One or more testbenches failed or timed out; see sim.log"
+            exit 1
+          fi
