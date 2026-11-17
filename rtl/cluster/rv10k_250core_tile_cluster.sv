@@ -56,9 +56,11 @@ module rv10k_250core_tile_cluster #(
   logic                    core_req_we    [0:ACTIVE_CORES-1];
   logic [VLEN_BITS-1:0]    core_req_wdata [0:ACTIVE_CORES-1];
   logic [15:0]             core_req_wstrb [0:ACTIVE_CORES-1];
-  logic                    core_req_ready [0:ACTIVE_CORES-1];
-  logic                    core_rsp_valid [0:ACTIVE_CORES-1];
-  logic                    core_rsp_err   [0:ACTIVE_CORES-1];
+  // Packed vectors driven by continuous assigns (arrays written from always_comb with a variable
+  // index do not re-evaluate reliably in iverilog, which left some response valids stuck at X).
+  logic [ACTIVE_CORES-1:0] core_req_ready;
+  logic [ACTIVE_CORES-1:0] core_rsp_valid;
+  logic [ACTIVE_CORES-1:0] core_rsp_err;
   logic [ACTIVE_CORES-1:0] core_snoop_ack;
   logic [ACTIVE_CORES-1:0] core_done;
   logic [ACTIVE_CORES-1:0] core_barrier;
@@ -190,12 +192,18 @@ module rv10k_250core_tile_cluster #(
       end
     end
     for (int i = 0; i < ACTIVE_CORES; i++) begin
-      core_req_ready[i] = grant_found && (grant_idx == 8'(i)) && cluster_noc_req_ready;
-      core_rsp_valid[i] = cluster_noc_rsp_valid && (cluster_noc_rsp_id == 8'(i));
-      core_rsp_err[i]   = cluster_noc_rsp_err   && (cluster_noc_rsp_id == 8'(i));
       total_lanes_comb  = total_lanes_comb + {16'd0, core_lanes[i]};
     end
   end
+
+  genvar gi;
+  generate
+    for (gi = 0; gi < ACTIVE_CORES; gi++) begin : gen_core_rsp_demux
+      assign core_req_ready[gi] = grant_found && (grant_idx == 8'(gi)) && cluster_noc_req_ready;
+      assign core_rsp_valid[gi] = cluster_noc_rsp_valid && (cluster_noc_rsp_id == 8'(gi));
+      assign core_rsp_err[gi]   = cluster_noc_rsp_err   && (cluster_noc_rsp_id == 8'(gi));
+    end
+  endgenerate
 
   assign cluster_noc_req_valid = grant_found;
   assign cluster_noc_req_addr  = grant_found ? core_req_addr[grant_idx]  : '0;

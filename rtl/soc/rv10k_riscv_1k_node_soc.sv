@@ -107,9 +107,9 @@ module rv10k_riscv_1k_node_soc #(
   logic [7:0]    cl_req_id    [0:RVV_CLUSTERS-1];
   logic [1023:0] cl_req_wdata [0:RVV_CLUSTERS-1];
   logic [15:0]   cl_req_wstrb [0:RVV_CLUSTERS-1];
-  logic          cl_req_ready [0:RVV_CLUSTERS-1];
-  logic          cl_rsp_valid [0:RVV_CLUSTERS-1];
-  logic          cl_rsp_err   [0:RVV_CLUSTERS-1];
+  logic [RVV_CLUSTERS-1:0] cl_req_ready;
+  logic [RVV_CLUSTERS-1:0] cl_rsp_valid;
+  logic [RVV_CLUSTERS-1:0] cl_rsp_err;
   logic [RVV_CLUSTERS-1:0] cl_snoop_ack;
   logic [RVV_CLUSTERS-1:0] cl_done;
   logic [RVV_CLUSTERS-1:0] cl_exc;
@@ -391,12 +391,15 @@ module rv10k_riscv_1k_node_soc #(
         cl_grant = 2'(idx);
       end
     end
-    for (int c_i = 0; c_i < RVV_CLUSTERS; c_i++) begin
-      cl_req_ready[c_i] = cl_wins && (cl_grant == 2'(c_i));
-      cl_rsp_valid[c_i] = soc_rsp_valid && !soc_rsp_err && (soc_rsp_id != XS100_DMA_MASTER_ID) && (soc_rsp_id[9:8] == 2'(c_i));
-      cl_rsp_err[c_i]   = soc_rsp_valid &&  soc_rsp_err && (soc_rsp_id != XS100_DMA_MASTER_ID) && (soc_rsp_id[9:8] == 2'(c_i));
-    end
   end
+
+  generate
+    for (cl = 0; cl < RVV_CLUSTERS; cl++) begin : gen_cl_rsp_demux
+      assign cl_req_ready[cl] = cl_wins && (cl_grant == 2'(cl));
+      assign cl_rsp_valid[cl] = soc_rsp_valid && !soc_rsp_err && (soc_rsp_id != XS100_DMA_MASTER_ID) && (soc_rsp_id[9:8] == 2'(cl));
+      assign cl_rsp_err[cl]   = soc_rsp_valid &&  soc_rsp_err && (soc_rsp_id != XS100_DMA_MASTER_ID) && (soc_rsp_id[9:8] == 2'(cl));
+    end
+  endgenerate
 
   always_ff @(posedge refclk_100m_p or negedge perst_n) begin
     if (!perst_n) begin
