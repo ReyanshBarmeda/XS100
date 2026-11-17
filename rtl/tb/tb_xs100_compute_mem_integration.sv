@@ -185,6 +185,23 @@ module tb_xs100_compute_mem_integration;
         dut.gen_riscv_node_pcb[0].u_node_pcb.hbm_addr_err,
         dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_valid, dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_id,
         dut.gen_riscv_node_pcb[0].u_node_pcb.cl_rsp_valid[1], dut.gen_riscv_node_pcb[0].u_node_pcb.cl_rsp_valid[0]);
+      $display("[MEMX %0d] soc_rsp_err=%b hbm_raw=%b remote_q=%b fifo_pop=%b bypass=%b ecc_ded=%b id98=%b cmp0=%b cmp1=%b dmaid=%b rsp_err0=%b core_rsp_valid c0=%b%b c1=%b%b",
+        dbg_cyc,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_err,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.hbm_raw_event,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.hbm_req_is_remote_q,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.rem_fifo_pop,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.rem_direct_bypass,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.ecc_ded,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_id[9:8],
+        (dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_id[9:8] == 2'd0),
+        (dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_id[9:8] == 2'd1),
+        (dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_id != 10'h3FF),
+        dut.gen_riscv_node_pcb[0].u_node_pcb.cl_rsp_err[0],
+        dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[0].u_tile_cluster.core_rsp_valid[1],
+        dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[0].u_tile_cluster.core_rsp_valid[0],
+        dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[1].u_tile_cluster.core_rsp_valid[1],
+        dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[1].u_tile_cluster.core_rsp_valid[0]);
     end
   end
 
