@@ -164,6 +164,34 @@ module tb_xs100_compute_mem_integration;
     @(posedge clk_eth);
   endtask
 
+
+  // ---- Debug probe (enable with vvp ... +dbg): traces node 0 cores after reset release ----
+  bit dbg_en;
+  int dbg_cyc;
+  initial begin dbg_en = $test$plusargs("dbg"); dbg_cyc = 0; end
+  always @(posedge clk_core) begin
+    if (dbg_en && perst_n && dbg_cyc < 400) begin
+      dbg_cyc <= dbg_cyc + 1;
+      if (dbg_cyc < 60 || dbg_cyc % 20 == 0)
+        $display("[DBG %0d] st c0c0=%0d pc=%h ir=%h | c0c1=%0d pc=%h | c1c0=%0d pc=%h | c1c1=%0d pc=%h | cl_done=%b started=%b l1rdy=%b req0=%b req1=%b",
+          dbg_cyc,
+          dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[0].u_tile_cluster.gen_rv64gcv_core[0].u_core.state_q,
+          dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[0].u_tile_cluster.gen_rv64gcv_core[0].u_core.pc_q,
+          dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[0].u_tile_cluster.gen_rv64gcv_core[0].u_core.ir_q,
+          dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[0].u_tile_cluster.gen_rv64gcv_core[1].u_core.state_q,
+          dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[0].u_tile_cluster.gen_rv64gcv_core[1].u_core.pc_q,
+          dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[1].u_tile_cluster.gen_rv64gcv_core[0].u_core.state_q,
+          dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[1].u_tile_cluster.gen_rv64gcv_core[0].u_core.pc_q,
+          dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[1].u_tile_cluster.gen_rv64gcv_core[1].u_core.state_q,
+          dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[1].u_tile_cluster.gen_rv64gcv_core[1].u_core.pc_q,
+          dut.gen_riscv_node_pcb[0].u_node_pcb.cl_done,
+          dut.gen_riscv_node_pcb[0].u_node_pcb.started_q,
+          dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[0].u_tile_cluster.gen_rv64gcv_core[0].u_core.l1_ready,
+          dut.gen_riscv_node_pcb[0].u_node_pcb.cl_req_valid[0],
+          dut.gen_riscv_node_pcb[0].u_node_pcb.cl_req_valid[1]);
+    end
+  end
+
   initial begin
     logic [7:0]  eth_rsp_type;
     logic [47:0] eth_rsp_data;
