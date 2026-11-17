@@ -168,6 +168,26 @@ module tb_xs100_compute_mem_integration;
   // ---- Debug probe (enable with vvp ... +dbg): traces node 0 cores after reset release ----
   bit dbg_en;
   int dbg_cyc;
+
+  // ---- Memory-path trace (+dbg): node 0 request/response flow ----
+  always @(posedge clk_core) begin
+    if (dbg_en && perst_n && dbg_cyc >= 20 && dbg_cyc < 70) begin
+      $display("[MEM %0d] clreq=%b%b rdy=%b%b id0=%h id1=%h | dir v=%b id=%h a=%h we=%b | hbmcmd v=%b id=%h a=%h | hbmrsp v=%b id=%h err=%b | soc_rsp v=%b id=%h | clrsp=%b%b",
+        dbg_cyc,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.cl_req_valid[1], dut.gen_riscv_node_pcb[0].u_node_pcb.cl_req_valid[0],
+        dut.gen_riscv_node_pcb[0].u_node_pcb.cl_req_ready[1], dut.gen_riscv_node_pcb[0].u_node_pcb.cl_req_ready[0],
+        dut.gen_riscv_node_pcb[0].u_node_pcb.cl_req_id[0], dut.gen_riscv_node_pcb[0].u_node_pcb.cl_req_id[1],
+        dut.gen_riscv_node_pcb[0].u_node_pcb.dir_req_valid, dut.gen_riscv_node_pcb[0].u_node_pcb.dir_req_id,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.dir_req_addr, dut.gen_riscv_node_pcb[0].u_node_pcb.dir_req_we,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.hbm_cmd_valid, dut.gen_riscv_node_pcb[0].u_node_pcb.hbm_req_id,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.hbm_local_addr,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.hbm_rsp_valid, dut.gen_riscv_node_pcb[0].u_node_pcb.hbm_rsp_id,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.hbm_addr_err,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_valid, dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_id,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.cl_rsp_valid[1], dut.gen_riscv_node_pcb[0].u_node_pcb.cl_rsp_valid[0]);
+    end
+  end
+
   initial begin dbg_en = $test$plusargs("dbg"); dbg_cyc = 0; end
   always @(posedge clk_core) begin
     if (dbg_en && perst_n && dbg_cyc < 400) begin
