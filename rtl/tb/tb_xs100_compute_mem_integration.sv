@@ -171,7 +171,7 @@ module tb_xs100_compute_mem_integration;
 
   // ---- Memory-path trace (+dbg): node 0 request/response flow ----
   always @(posedge clk_core) begin
-    if (dbg_en && perst_n && dbg_cyc >= 20 && dbg_cyc < 70) begin
+    if (dbg_en && perst_n && dbg_cyc >= 20 && dbg_cyc < 400 && (|dut.gen_riscv_node_pcb[0].u_node_pcb.cl_req_valid[0] || dut.gen_riscv_node_pcb[0].u_node_pcb.cl_req_valid[1] || dut.gen_riscv_node_pcb[0].u_node_pcb.dir_req_valid || dut.gen_riscv_node_pcb[0].u_node_pcb.hbm_cmd_valid || dut.gen_riscv_node_pcb[0].u_node_pcb.hbm_rsp_valid || dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_valid)) begin
       $display("[MEM %0d] clreq=%b%b rdy=%b%b id0=%h id1=%h | dir v=%b id=%h a=%h we=%b | hbmcmd v=%b id=%h a=%h | hbmrsp v=%b id=%h err=%b | soc_rsp v=%b id=%h | clrsp=%b%b",
         dbg_cyc,
         dut.gen_riscv_node_pcb[0].u_node_pcb.cl_req_valid[1], dut.gen_riscv_node_pcb[0].u_node_pcb.cl_req_valid[0],
@@ -192,7 +192,7 @@ module tb_xs100_compute_mem_integration;
   always @(posedge clk_core) begin
     if (dbg_en && perst_n && dbg_cyc < 400) begin
       dbg_cyc <= dbg_cyc + 1;
-      if (dbg_cyc < 60 || dbg_cyc % 20 == 0)
+      if (dbg_cyc % 10 == 0)
         $display("[DBG %0d] st c0c0=%0d pc=%h ir=%h | c0c1=%0d pc=%h | c1c0=%0d pc=%h | c1c1=%0d pc=%h | cl_done=%b started=%b l1rdy=%b req0=%b req1=%b",
           dbg_cyc,
           dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[0].u_tile_cluster.gen_rv64gcv_core[0].u_core.state_q,
