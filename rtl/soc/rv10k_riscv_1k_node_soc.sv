@@ -171,13 +171,16 @@ module rv10k_riscv_1k_node_soc #(
 
   // Auto-start pulse on reset release + 100GbE network / external kernel launch support
   logic        started_q;
+  logic        started_d_q;
   logic [63:0] soc_cycle_cnt_q;
   always_ff @(posedge refclk_100m_p or negedge perst_n) begin
     if (!perst_n) begin
       started_q       <= 1'b0;
+      started_d_q     <= 1'b0;
       soc_cycle_cnt_q <= 64'd0;
     end else begin
       started_q       <= 1'b1;
+      started_d_q     <= started_q;
       soc_cycle_cnt_q <= soc_cycle_cnt_q + 64'd1;
     end
   end
@@ -192,7 +195,10 @@ module rv10k_riscv_1k_node_soc #(
   logic [511:0] eth_dma_req_wdata;
   logic [63:0]  eth_dma_req_wstrb;
 
-  wire auto_kernel_start = (~started_q) | eth_kernel_launch | soc_ext_kernel_start_i;
+  // One-cycle auto-start pulse in the SECOND cycle after reset release. Firing it in the first
+  // cycle races the cores' own reset release (their rst_n is perst_n & core_en, one gate later), so
+  // the pulse could be missed and every core would sit in CU_IDLE forever.
+  wire auto_kernel_start = (started_q & ~started_d_q) | eth_kernel_launch | soc_ext_kernel_start_i;
   wire [39:0] active_pc_init = soc_ext_kernel_start_i ? soc_ext_pc_init_i :
                                eth_kernel_launch      ? eth_kernel_pc_init[39:0] : 40'd0;
 
