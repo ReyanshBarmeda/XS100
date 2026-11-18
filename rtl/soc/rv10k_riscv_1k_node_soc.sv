@@ -395,9 +395,11 @@ module rv10k_riscv_1k_node_soc #(
 
   generate
     for (cl = 0; cl < RVV_CLUSTERS; cl++) begin : gen_cl_rsp_demux
-      assign cl_req_ready[cl] = cl_wins && (cl_grant == 2'(cl));
-      assign cl_rsp_valid[cl] = soc_rsp_valid && !soc_rsp_err && (soc_rsp_id != XS100_DMA_MASTER_ID) && (soc_rsp_id[9:8] == 2'(cl));
-      assign cl_rsp_err[cl]   = soc_rsp_valid &&  soc_rsp_err && (soc_rsp_id != XS100_DMA_MASTER_ID) && (soc_rsp_id[9:8] == 2'(cl));
+      localparam logic [1:0] CL_IDX = cl;
+      wire rsp_is_cluster = (soc_rsp_id != XS100_DMA_MASTER_ID) && (soc_rsp_id[9:8] == CL_IDX);
+      assign cl_req_ready[cl] = cl_wins && (cl_grant == CL_IDX);
+      assign cl_rsp_valid[cl] = soc_rsp_valid && !soc_rsp_err && rsp_is_cluster;
+      assign cl_rsp_err[cl]   = soc_rsp_valid &&  soc_rsp_err && rsp_is_cluster;
     end
   endgenerate
 
