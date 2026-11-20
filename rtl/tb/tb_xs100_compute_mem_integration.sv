@@ -164,6 +164,14 @@ module tb_xs100_compute_mem_integration;
     @(posedge clk_eth);
   endtask
 
+
+  always @(negedge clk_core) begin
+    if (perst_n && dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_valid === 1'b1 && dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_id[9:8] === 2'b00)
+      $display("[P %0t] valid=%b err=%b any=%b oh=%b grant_oh=%b cl_rsp_valid=%b%b cl_id98=%b",
+        $time, dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_valid, dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_err, dut.gen_riscv_node_pcb[0].u_node_pcb.rsp_is_cluster_any, dut.gen_riscv_node_pcb[0].u_node_pcb.rsp_cl_onehot,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.grant_cl_onehot, dut.gen_riscv_node_pcb[0].u_node_pcb.cl_rsp_valid[1], dut.gen_riscv_node_pcb[0].u_node_pcb.cl_rsp_valid[0], dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_id[9:8]);
+  end
+
   initial begin
     logic [7:0]  eth_rsp_type;
     logic [47:0] eth_rsp_data;
