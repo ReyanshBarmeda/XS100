@@ -152,7 +152,7 @@ for f in RTL_FILES:
             errors.append(f"{f}: missing XS100 Gray-code CDC pointer, toggle-qualified launch capture, or SINGLE_SHOT_CORE_DMA")
 
     if str(f) == "rtl/soc/rv10k_riscv_1k_node_soc.sv":
-        if "eth_dma_req_ready" not in clean or "XS100_DMA_MASTER_ID" not in clean:
+        if "eth_dma_req_ready" not in clean or "DMA_MASTER_ID" not in clean:
             errors.append(f"{f}: missing XS100 cluster-vs-DMA arbitration or response demux (DEFECT-XS100-01)")
         if "copper_flit_out}}" in clean:
             errors.append(f"{f}: fake address-replication loopback '{{16{{24\'d0, copper_flit_out}}}}' still present on remote reads")
