@@ -165,9 +165,6 @@ module tb_xs100_compute_mem_integration;
   endtask
 
 
-  // ---- temporary probe ----
-  bit dbg2;
-  int dbg2_cyc;
   initial begin dbg2 = $test$plusargs("dbg"); dbg2_cyc = 0; end
   always @(negedge clk_core or posedge clk_core) begin
     if (dbg2 && perst_n && dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_valid === 1'b1 && dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_id[9:8] === 2'b00)

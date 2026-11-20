@@ -393,13 +393,18 @@ module rv10k_riscv_1k_node_soc #(
     end
   end
 
+  // One-hot decodes built with shifts and picked by bit-select. Comparing against a genvar-derived
+  // constant (2'(cl) / localparam = cl) evaluated to X for index 0 in iverilog, which silently
+  // dropped every response addressed to cluster 0.
+  wire [3:0] rsp_cl_onehot   = 4'b0001 << soc_rsp_id[9:8];
+  wire [3:0] grant_cl_onehot = 4'b0001 << cl_grant;
+  wire       rsp_is_cluster_any = (soc_rsp_id != XS100_DMA_MASTER_ID);
+
   generate
     for (cl = 0; cl < RVV_CLUSTERS; cl++) begin : gen_cl_rsp_demux
-      localparam logic [1:0] CL_IDX = cl;
-      wire rsp_is_cluster = (soc_rsp_id != XS100_DMA_MASTER_ID) && (soc_rsp_id[9:8] == CL_IDX);
-      assign cl_req_ready[cl] = cl_wins && (cl_grant == CL_IDX);
-      assign cl_rsp_valid[cl] = soc_rsp_valid && !soc_rsp_err && rsp_is_cluster;
-      assign cl_rsp_err[cl]   = soc_rsp_valid &&  soc_rsp_err && rsp_is_cluster;
+      assign cl_req_ready[cl] = cl_wins && grant_cl_onehot[cl];
+      assign cl_rsp_valid[cl] = soc_rsp_valid && !soc_rsp_err && rsp_is_cluster_any && rsp_cl_onehot[cl];
+      assign cl_rsp_err[cl]   = soc_rsp_valid &&  soc_rsp_err && rsp_is_cluster_any && rsp_cl_onehot[cl];
     end
   endgenerate
 

@@ -196,13 +196,16 @@ module rv10k_250core_tile_cluster #(
     end
   end
 
+  // One-hot decodes (shift + bit-select); see the matching note in rv10k_riscv_1k_node_soc.sv.
+  wire [ACTIVE_CORES-1:0] rsp_core_onehot   = {{(ACTIVE_CORES-1){1'b0}}, 1'b1} << cluster_noc_rsp_id;
+  wire [ACTIVE_CORES-1:0] grant_core_onehot = {{(ACTIVE_CORES-1){1'b0}}, 1'b1} << grant_idx;
+
   genvar gi;
   generate
     for (gi = 0; gi < ACTIVE_CORES; gi++) begin : gen_core_rsp_demux
-      localparam logic [7:0] CORE_IDX = gi;
-      assign core_req_ready[gi] = grant_found && (grant_idx == CORE_IDX) && cluster_noc_req_ready;
-      assign core_rsp_valid[gi] = cluster_noc_rsp_valid && (cluster_noc_rsp_id == CORE_IDX);
-      assign core_rsp_err[gi]   = cluster_noc_rsp_err   && (cluster_noc_rsp_id == CORE_IDX);
+      assign core_req_ready[gi] = grant_found && grant_core_onehot[gi] && cluster_noc_req_ready;
+      assign core_rsp_valid[gi] = cluster_noc_rsp_valid && rsp_core_onehot[gi];
+      assign core_rsp_err[gi]   = cluster_noc_rsp_err   && rsp_core_onehot[gi];
     end
   endgenerate
 
