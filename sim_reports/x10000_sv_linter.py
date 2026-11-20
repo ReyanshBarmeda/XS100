@@ -234,7 +234,7 @@ if makefile_path.exists():
     if len(iv_lines) != 17:
         errors.append(f"Makefile: expected 17 iverilog commands in iverilog-sim, found {len(iv_lines)}")
     for line in iv_lines:
-        m_iv = re.search(r"-s\s+(\w+)\s+-o\s+(sim_reports/\w+\.vvp)\s+.*?&&\s+vvp\s+(\S+)", line)
+        m_iv = re.search(r"-s\s+(\w+)\s+(?:-P\S+\s+)*-o\s+(sim_reports/\w+\.vvp)\s+.*?&&\s+vvp\s+(\S+)", line)
         if not m_iv:
             errors.append(f"Makefile: malformed iverilog-sim command line: {line}")
         else:
