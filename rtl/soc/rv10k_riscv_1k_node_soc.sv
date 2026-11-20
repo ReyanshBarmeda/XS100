@@ -99,6 +99,10 @@ module rv10k_riscv_1k_node_soc #(
 );
   import rv10k_pkg::*;
 
+  // Local copy of rv10k_pkg::XS100_DMA_MASTER_ID. Comparing against the package parameter evaluated
+  // to X in iverilog for IDs 0x000/0x001, so responses for cluster 0 and the DMA engine were dropped.
+  localparam logic [9:0] DMA_MASTER_ID = 10'h3FF;
+
   wire eth_clk_mux = use_sep_eth_clk_i ? eth_clk_i : refclk_100m_p;
 
   logic [39:0]   cl_req_addr  [0:RVV_CLUSTERS-1];
@@ -107,9 +111,9 @@ module rv10k_riscv_1k_node_soc #(
   logic [7:0]    cl_req_id    [0:RVV_CLUSTERS-1];
   logic [1023:0] cl_req_wdata [0:RVV_CLUSTERS-1];
   logic [15:0]   cl_req_wstrb [0:RVV_CLUSTERS-1];
-  logic          cl_req_ready [0:RVV_CLUSTERS-1];
-  logic          cl_rsp_valid [0:RVV_CLUSTERS-1];
-  logic          cl_rsp_err   [0:RVV_CLUSTERS-1];
+  logic [RVV_CLUSTERS-1:0] cl_req_ready;
+  logic [RVV_CLUSTERS-1:0] cl_rsp_valid;
+  logic [RVV_CLUSTERS-1:0] cl_rsp_err;
   logic [RVV_CLUSTERS-1:0] cl_snoop_ack;
   logic [RVV_CLUSTERS-1:0] cl_done;
   logic [RVV_CLUSTERS-1:0] cl_exc;
@@ -171,13 +175,16 @@ module rv10k_riscv_1k_node_soc #(
 
   // Auto-start pulse on reset release + 100GbE network / external kernel launch support
   logic        started_q;
+  logic        started_d_q;
   logic [63:0] soc_cycle_cnt_q;
   always_ff @(posedge refclk_100m_p or negedge perst_n) begin
     if (!perst_n) begin
       started_q       <= 1'b0;
+      started_d_q     <= 1'b0;
       soc_cycle_cnt_q <= 64'd0;
     end else begin
       started_q       <= 1'b1;
+      started_d_q     <= started_q;
       soc_cycle_cnt_q <= soc_cycle_cnt_q + 64'd1;
     end
   end
@@ -192,7 +199,10 @@ module rv10k_riscv_1k_node_soc #(
   logic [511:0] eth_dma_req_wdata;
   logic [63:0]  eth_dma_req_wstrb;
 
-  wire auto_kernel_start = (~started_q) | eth_kernel_launch | soc_ext_kernel_start_i;
+  // One-cycle auto-start pulse in the SECOND cycle after reset release. Firing it in the first
+  // cycle races the cores' own reset release (their rst_n is perst_n & core_en, one gate later), so
+  // the pulse could be missed and every core would sit in CU_IDLE forever.
+  wire auto_kernel_start = (started_q & ~started_d_q) | eth_kernel_launch | soc_ext_kernel_start_i;
   wire [39:0] active_pc_init = soc_ext_kernel_start_i ? soc_ext_pc_init_i :
                                eth_kernel_launch      ? eth_kernel_pc_init[39:0] : 40'd0;
 
@@ -227,7 +237,7 @@ module rv10k_riscv_1k_node_soc #(
     .dma_req_wdata_o        (eth_dma_req_wdata),
     .dma_req_wstrb_o        (eth_dma_req_wstrb),
     .dma_req_ready_i        (eth_dma_req_ready),
-    .dma_rsp_valid_i        (soc_rsp_valid && (soc_rsp_id == XS100_DMA_MASTER_ID)),
+    .dma_rsp_valid_i        (soc_rsp_valid && (soc_rsp_id == DMA_MASTER_ID)),
     .dma_rsp_rdata_i        (soc_rsp_rdata[511:0]),
     .dma_rsp_err_i          (soc_rsp_err),
     .csr_req_valid_i        (1'b0),
@@ -380,12 +390,22 @@ module rv10k_riscv_1k_node_soc #(
         cl_grant = 2'(idx);
       end
     end
-    for (int c_i = 0; c_i < RVV_CLUSTERS; c_i++) begin
-      cl_req_ready[c_i] = cl_wins && (cl_grant == 2'(c_i));
-      cl_rsp_valid[c_i] = soc_rsp_valid && !soc_rsp_err && (soc_rsp_id != XS100_DMA_MASTER_ID) && (soc_rsp_id[9:8] == 2'(c_i));
-      cl_rsp_err[c_i]   = soc_rsp_valid &&  soc_rsp_err && (soc_rsp_id != XS100_DMA_MASTER_ID) && (soc_rsp_id[9:8] == 2'(c_i));
-    end
   end
+
+  // One-hot decodes built with shifts and picked by bit-select. Comparing against a genvar-derived
+  // constant (2'(cl) / localparam = cl) evaluated to X for index 0 in iverilog, which silently
+  // dropped every response addressed to cluster 0.
+  wire [3:0] rsp_cl_onehot   = 4'b0001 << soc_rsp_id[9:8];
+  wire [3:0] grant_cl_onehot = 4'b0001 << cl_grant;
+  wire       rsp_is_cluster_any = (soc_rsp_id != DMA_MASTER_ID);
+
+  generate
+    for (cl = 0; cl < RVV_CLUSTERS; cl++) begin : gen_cl_rsp_demux
+      assign cl_req_ready[cl] = cl_wins && grant_cl_onehot[cl];
+      assign cl_rsp_valid[cl] = soc_rsp_valid && !soc_rsp_err && rsp_is_cluster_any && rsp_cl_onehot[cl];
+      assign cl_rsp_err[cl]   = soc_rsp_valid &&  soc_rsp_err && rsp_is_cluster_any && rsp_cl_onehot[cl];
+    end
+  endgenerate
 
   always_ff @(posedge refclk_100m_p or negedge perst_n) begin
     if (!perst_n) begin
@@ -408,7 +428,7 @@ module rv10k_riscv_1k_node_soc #(
       dir_req_valid <= cl_wins | dma_wins;
       dir_req_addr  <= cl_wins ? cl_req_addr[cl_grant]  : eth_dma_req_addr[39:0];
       dir_req_we    <= cl_wins ? cl_req_we[cl_grant]    : eth_dma_req_we;
-      dir_req_id    <= cl_wins ? {cl_grant, cl_req_id[cl_grant]} : XS100_DMA_MASTER_ID;
+      dir_req_id    <= cl_wins ? {cl_grant, cl_req_id[cl_grant]} : DMA_MASTER_ID;
       dir_req_wdata <= cl_wins ? cl_req_wdata[cl_grant] : {512'd0, eth_dma_req_wdata};
       dir_req_wstrb <= cl_wins ? cl_req_wstrb[cl_grant] : 16'h00FF;
     end

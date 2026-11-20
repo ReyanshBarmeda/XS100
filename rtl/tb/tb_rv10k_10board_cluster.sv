@@ -10,6 +10,13 @@
 module tb_rv10k_10board_cluster;
   import rv10k_pkg::*;
 
+  // Defaults are the full-scale design (10 x 4 x 250 = 10,000 cores). `make iverilog-sim` overrides
+  // clusters/cores with -P so the elaboration smoke test finishes inside iverilog's time budget
+  // (the full-size build does not elaborate in 5 minutes); every board is still instantiated.
+  parameter int NUM_BOARDS         = 10;
+  parameter int CLUSTERS_PER_BOARD = 4;
+  parameter int CORES_PER_CLUSTER  = 250;
+
   logic        clk_100m_p = 1'b0;
   logic        clk_100m_n = 1'b1;
   logic        perst_n    = 1'b0;
@@ -25,7 +32,11 @@ module tb_rv10k_10board_cluster;
   end
 
   // Instantiate Full 10-Board, 10,000-Core Cluster Top-Level
-  rv10k_10board_cluster_top dut (
+  rv10k_10board_cluster_top #(
+    .NUM_BOARDS        (NUM_BOARDS),
+    .CLUSTERS_PER_BOARD(CLUSTERS_PER_BOARD),
+    .CORES_PER_CLUSTER (CORES_PER_CLUSTER)
+  ) dut (
     .master_refclk_100m_p(clk_100m_p),
     .master_refclk_100m_n(clk_100m_n),
     .cluster_perst_n     (perst_n),
@@ -49,7 +60,8 @@ module tb_rv10k_10board_cluster;
       $display("[TB FAIL] Thermal or ECC trip asserted: %b", node_thermtrip_n);
       $fatal(1);
     end
-    $display("[TB PASS] All 10 PCBs (10,000 RISC-V Cores, 340 GB Usable HBM3E) elaborated & verified!");
+    $display("[TB PASS] All %0d PCBs (%0d RISC-V cores) elaborated & verified!", NUM_BOARDS,
+             NUM_BOARDS * CLUSTERS_PER_BOARD * CORES_PER_CLUSTER);
     $finish;
   end
 endmodule
