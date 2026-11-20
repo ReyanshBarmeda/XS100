@@ -99,6 +99,10 @@ module rv10k_riscv_1k_node_soc #(
 );
   import rv10k_pkg::*;
 
+  // Local copy of rv10k_pkg::XS100_DMA_MASTER_ID. Comparing against the package parameter evaluated
+  // to X in iverilog for IDs 0x000/0x001, so responses for cluster 0 and the DMA engine were dropped.
+  localparam logic [9:0] DMA_MASTER_ID = 10'h3FF;
+
   wire eth_clk_mux = use_sep_eth_clk_i ? eth_clk_i : refclk_100m_p;
 
   logic [39:0]   cl_req_addr  [0:RVV_CLUSTERS-1];
@@ -233,7 +237,7 @@ module rv10k_riscv_1k_node_soc #(
     .dma_req_wdata_o        (eth_dma_req_wdata),
     .dma_req_wstrb_o        (eth_dma_req_wstrb),
     .dma_req_ready_i        (eth_dma_req_ready),
-    .dma_rsp_valid_i        (soc_rsp_valid && (soc_rsp_id == XS100_DMA_MASTER_ID)),
+    .dma_rsp_valid_i        (soc_rsp_valid && (soc_rsp_id == DMA_MASTER_ID)),
     .dma_rsp_rdata_i        (soc_rsp_rdata[511:0]),
     .dma_rsp_err_i          (soc_rsp_err),
     .csr_req_valid_i        (1'b0),
@@ -398,7 +402,7 @@ module rv10k_riscv_1k_node_soc #(
   // dropped every response addressed to cluster 0.
   wire [3:0] rsp_cl_onehot   = 4'b0001 << soc_rsp_id[9:8];
   wire [3:0] grant_cl_onehot = 4'b0001 << cl_grant;
-  wire       rsp_is_cluster_any = (soc_rsp_id != XS100_DMA_MASTER_ID);
+  wire       rsp_is_cluster_any = (soc_rsp_id != DMA_MASTER_ID);
 
   generate
     for (cl = 0; cl < RVV_CLUSTERS; cl++) begin : gen_cl_rsp_demux
@@ -429,7 +433,7 @@ module rv10k_riscv_1k_node_soc #(
       dir_req_valid <= cl_wins | dma_wins;
       dir_req_addr  <= cl_wins ? cl_req_addr[cl_grant]  : eth_dma_req_addr[39:0];
       dir_req_we    <= cl_wins ? cl_req_we[cl_grant]    : eth_dma_req_we;
-      dir_req_id    <= cl_wins ? {cl_grant, cl_req_id[cl_grant]} : XS100_DMA_MASTER_ID;
+      dir_req_id    <= cl_wins ? {cl_grant, cl_req_id[cl_grant]} : DMA_MASTER_ID;
       dir_req_wdata <= cl_wins ? cl_req_wdata[cl_grant] : {512'd0, eth_dma_req_wdata};
       dir_req_wstrb <= cl_wins ? cl_req_wstrb[cl_grant] : 16'h00FF;
     end
