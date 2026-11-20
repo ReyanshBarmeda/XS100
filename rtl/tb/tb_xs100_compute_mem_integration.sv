@@ -164,6 +164,19 @@ module tb_xs100_compute_mem_integration;
     @(posedge clk_eth);
   endtask
 
+
+  // ---- temporary probe ----
+  bit dbg2;
+  int dbg2_cyc;
+  initial begin dbg2 = $test$plusargs("dbg"); dbg2_cyc = 0; end
+  always @(negedge clk_core or posedge clk_core) begin
+    if (dbg2 && perst_n && dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_valid === 1'b1 && dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_id[9:8] === 2'b00)
+      $display("[P %0t clk=%b] soc_rsp_valid=%b err=%b rsp_is_cl0=%b rsp_is_cl1=%b cl_rsp_valid=%b%b dmacmp=%b id=%h",
+        $time, clk_core, dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_valid, dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_err,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.gen_cl_rsp_demux[0].rsp_is_cluster, dut.gen_riscv_node_pcb[0].u_node_pcb.gen_cl_rsp_demux[1].rsp_is_cluster,
+        dut.gen_riscv_node_pcb[0].u_node_pcb.cl_rsp_valid[1], dut.gen_riscv_node_pcb[0].u_node_pcb.cl_rsp_valid[0], (dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_id != 10'h3FF), dut.gen_riscv_node_pcb[0].u_node_pcb.soc_rsp_id);
+  end
+
   initial begin
     logic [7:0]  eth_rsp_type;
     logic [47:0] eth_rsp_data;
