@@ -182,11 +182,6 @@ module tb_xs100_compute_mem_integration;
       end
     end
 
-    // Populate Line 12 (0x600) on Node 0 with 16 distinct 64-bit doublewords for Suite 3 (sub-line scalar LD)
-    for (int w = 0; w < 16; w++) begin
-      dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[12][w*64 +: 64] = 64'h1111_0000_0000_0000 + 64'(w * 100 + 7);
-    end
-
     // Populate Line 14 (0x700) on Node 0 for Suite 10 (SEC / DED ECC tests) and clear DMA target lines 16 & 8
     dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[14] = {32{32'h55AA_1234}};
     dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[16] = '0;
@@ -242,6 +237,12 @@ module tb_xs100_compute_mem_integration;
     // Suites 3, 4 & 5: Kernel 1 (0x40) — Sub-Line Scalar LD (dword 3 & dword 5),
     //                  1-Cycle L1 Cache Hit, RAW ADD, Sub-Line SD & FENCE Barrier
     // =========================================================================
+    // (Populated here, not at start: line 12 is also CU 2's C output line for Suite 2.)
+    // Populate Line 12 (0x600) on Node 0 with 16 distinct 64-bit doublewords for Suite 3 (sub-line scalar LD)
+    for (int w = 0; w < 16; w++) begin
+      dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[12][w*64 +: 64] = 64'h1111_0000_0000_0000 + 64'(w * 100 + 7);
+    end
+
     run_node0_kernel(40'h00_0000_0040, 1000, t_out);
     if (t_out || node0_any_exc) begin
       $display("[FAIL] Suites 3-5: Kernel 1 (0x40) timed out or raised exception");
