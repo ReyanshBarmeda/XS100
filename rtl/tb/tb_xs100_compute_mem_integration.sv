@@ -187,12 +187,6 @@ module tb_xs100_compute_mem_integration;
       dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[12][w*64 +: 64] = 64'h1111_0000_0000_0000 + 64'(w * 100 + 7);
     end
 
-    // Populate Line 5 (0x280) on Node 0 (Local) and Node 1 (Remote: 40'h08_8000_0280) with distinct 1024b patterns for Suites 8 & 9
-    for (int w = 0; w < 16; w++) begin
-      dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[5][w*64 +: 64]       = 64'hAAAA_0000_0000_0000 + 64'(w);
-      dut.gen_riscv_node_pcb[1].u_node_pcb.u_hbm3e_ctrl.mem_array[5][w*64 +: 64] = 64'hBBBB_9999_0000_0000 + 64'(w);
-    end
-
     // Populate Line 14 (0x700) on Node 0 for Suite 10 (SEC / DED ECC tests) and clear DMA target lines 16 & 8
     dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[14] = {32{32'h55AA_1234}};
     dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[16] = '0;
@@ -260,6 +254,14 @@ module tb_xs100_compute_mem_integration;
         dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[12][0*64 +: 64] !== (64'h1111_0000_0000_0000 + 64'd7) ||
         dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[12][3*64 +: 64] !== (64'h1111_0000_0000_0000 + 64'd307)) begin
       $display("[FAIL] Suite 3/4: Sub-line scalar LD/SD (wstrb[15:0]) or RAW ADD mismatch");
+      $display("        x6=%h x7=%h x8=%h | line12 dw0=%h dw2=%h dw3=%h dw5=%h",
+        dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[0].u_tile_cluster.gen_rv64gcv_core[0].u_core.gpr_x[6],
+        dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[0].u_tile_cluster.gen_rv64gcv_core[0].u_core.gpr_x[7],
+        dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[0].u_tile_cluster.gen_rv64gcv_core[0].u_core.gpr_x[8],
+        dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[12][0*64 +: 64],
+        dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[12][2*64 +: 64],
+        dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[12][3*64 +: 64],
+        dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[12][5*64 +: 64]);
       err_cnt++;
     end
 
@@ -291,6 +293,14 @@ module tb_xs100_compute_mem_integration;
         dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[0].u_tile_cluster.gen_rv64gcv_core[0].u_core.u_l1_cache.mesi_ram[12] !== 2'b00) begin
       $display("[FAIL] Suite 4c/6c: 100GbE DMA write to 0x600 did not snoop-invalidate L1 cache set 12 to MESI_I");
       err_cnt++;
+    end
+
+    // (Moved here from the start of the test: lines 5 and 7 are also CU 3's A operand and CU 1's B operand
+    //  for Suite 2, so populating the remote-test patterns up front corrupted CU 3's result.)
+    // Populate Line 5 (0x280) on Node 0 (Local) and Node 1 (Remote: 40'h08_8000_0280) with distinct 1024b patterns for Suites 8 & 9
+    for (int w = 0; w < 16; w++) begin
+      dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[5][w*64 +: 64]       = 64'hAAAA_0000_0000_0000 + 64'(w);
+      dut.gen_riscv_node_pcb[1].u_node_pcb.u_hbm3e_ctrl.mem_array[5][w*64 +: 64] = 64'hBBBB_9999_0000_0000 + 64'(w);
     end
 
     // =========================================================================
