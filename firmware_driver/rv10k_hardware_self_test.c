@@ -20,7 +20,7 @@
 #define CORES_PER_CLUSTER   250
 #define CORES_PER_PCB       (CLUSTERS_PER_PCB * CORES_PER_CLUSTER) /* 1,000 */
 #define TOTAL_CORES         (NUM_PCBS * CORES_PER_PCB)             /* 10,000 */
-#define USABLE_GB_PER_PCB   34ULL
+#define USABLE_GB_PER_PCB   100ULL
 
 typedef struct {
     uint8_t  node_id;

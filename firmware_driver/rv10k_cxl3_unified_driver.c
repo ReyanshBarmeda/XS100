@@ -1,7 +1,7 @@
 /* ============================================================================
  * File: firmware_driver/rv10k_cxl3_unified_driver.c
  * Description: Host/Cluster CXL 3.0 Unified Memory & 10,000-Core RISC-V
- *              RVV 1.0 Kernel Dispatcher across 10 Node PCBs (340 GB Pool)
+ *              RVV 1.0 Kernel Dispatcher across 10 Node PCBs (1,000 GiB Pool)
  * ============================================================================ */
 #include "rv10k_tensor_runtime.h"
 #include <stdint.h>
@@ -9,12 +9,12 @@
 
 #define RV10K_NUM_BOARDS          RV10K_CLUSTER_NODES
 #define RV10K_CORES_PER_BOARD     RV10K_CORES_PER_NODE
-#define RV10K_USABLE_GB_PER_BOARD 34ULL
+#define RV10K_USABLE_GB_PER_BOARD 100ULL
 #define RV10K_TOTAL_UNIFIED_BYTES (RV10K_USABLE_HBM3E_GB * 1024ULL * 1024ULL * 1024ULL)
 
 typedef struct {
     uint64_t global_hdm_base;    /* 0x000_0000_0000 */
-    uint64_t total_usable_bytes; /* 340 GB Hardware-Coherent CXL.mem */
+    uint64_t total_usable_bytes; /* 1,000 GiB Hardware-Coherent CXL.mem */
     uint32_t active_riscv_cores; /* 10,000 RV64GCV Cores */
 } rv10k_cluster_ctx_t;
 
@@ -22,7 +22,7 @@ typedef struct {
 uint8_t rv10k_cxl3_decode_node_id(uint64_t phys_addr) {
     const uint64_t slice_bytes = RV10K_USABLE_GB_PER_BOARD << 30;
     if (phys_addr >= RV10K_TOTAL_UNIFIED_BYTES) {
-        return 0xFFU; /* Out of 340 GB unified range */
+        return 0xFFU; /* Out of 1,000 GiB unified range */
     }
     return (uint8_t)(phys_addr / slice_bytes);
 }

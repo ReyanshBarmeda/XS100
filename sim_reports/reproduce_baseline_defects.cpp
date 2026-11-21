@@ -131,7 +131,7 @@ int main() {
     // Source: rtl/interconnect/rv10k_cxl3_hdm_directory.sv:58-63
     //         rtl/soc/rv10k_riscv_1k_node_soc.sv:180
     // -------------------------------------------------------------------------
-    uint64_t mesh_flit_addr = 0x00880000100ULL; // Node 1 address (34 GB + 0x100)
+    uint64_t mesh_flit_addr = 0x01900000100ULL; // Node 1 address (100 GiB + 0x100)
     uint16_t copper_tx_en = (1u << 1);
     uint16_t mesh_cxl_tx_p = (mesh_flit_addr & 0xFFFF) ^ copper_tx_en; // Line 180 truncates 40b addr to 16b!
     std::cout << "[REPRODUCED DEFECT #6] CXL 3.0 Cross-Board Truncation & Missing Payload:\n"

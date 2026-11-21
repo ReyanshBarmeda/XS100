@@ -5,7 +5,7 @@
 //                1. 32-Lane Parallel Vector Addition `C[i] = A[i] + B[i]` (i=0..31)
 //                2. 32-Lane Tensor FMA `D[i] = A[i]*B[i] + C[i]`
 //                3. SIMT Predicated Branch Divergence (`VMSLT.VV` mask + masked `VADD.VV`)
-//                4. Out-of-Range Memory Access Detection (`addr >= 340 GB`)
+//                4. Out-of-Range Memory Access Detection (`addr >= 1,000 GiB`)
 //                5. Mid-Execution Reset & Recovery
 // =============================================================================
 `timescale 1ns / 1ps

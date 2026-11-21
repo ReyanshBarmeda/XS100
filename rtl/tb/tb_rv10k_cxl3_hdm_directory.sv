@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-// Unit Testbench for rv10k_cxl3_hdm_directory (Local vs Remote 34 GB slice decoding)
+// Unit Testbench for rv10k_cxl3_hdm_directory (Local vs Remote 100 GiB slice decoding)
 module tb_rv10k_cxl3_hdm_directory;
   logic          clk = 1'b0;
   logic          rst_n = 1'b0;
@@ -52,9 +52,9 @@ module tb_rv10k_cxl3_hdm_directory;
   initial begin
     repeat (3) @(posedge clk);
     rst_n = 1'b1;
-    // Remote request to Node 2 (2 * 34 GB = 0x11_0000_0000 + 0x400)
+    // Remote request to Node 2 (2 * 100 GiB = 0x32_0000_0000 + 0x400)
     @(posedge clk);
-    req_global_addr <= 40'h11_0000_0400; req_valid <= 1'b1; req_we <= 1'b1; req_id <= 10'd12;
+    req_global_addr <= 40'h32_0000_0400; req_valid <= 1'b1; req_we <= 1'b1; req_id <= 10'd12;
     @(posedge clk);
     req_valid <= 1'b0;
     @(posedge clk);

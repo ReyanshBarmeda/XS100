@@ -175,6 +175,7 @@ module rv10k_riscv_rvv_core #(
     .vec_valid        (is_vec_op),
     .rd_in            (rd),
     .vec_funct3       (funct3),
+    .vec_bf16         (ir_q[31]),
     .vec_masked       (~vm_bit),
     .vec_lane_mask    (v0_mask_fwd),
     .vs1_val          (vs1_forwarded),
@@ -190,6 +191,10 @@ module rv10k_riscv_rvv_core #(
 
   // Instantiate 64 KB Direct-Mapped L1 Cache with Snoop & Error Propagation
   wire [ADDR_WIDTH-1:0] lsu_addr = rs1_val[ADDR_WIDTH-1:0] + (is_store ? imm_s[ADDR_WIDTH-1:0] : imm_i[ADDR_WIDTH-1:0]);
+  // The write path only has 64-bit (doubleword) strobes. Only aligned SD (funct3=011) and the
+  // vector store (funct3=110) can be performed exactly; SB/SH/SW and misaligned SD would overwrite
+  // the whole doubleword with the full rs2 value, so they are trapped instead of corrupting memory.
+  wire store_supported = !is_store || (funct3 == 3'b110) || ((funct3 == 3'b011) && (lsu_addr[2:0] == 3'd0));
   logic [VLEN_BITS-1:0] l1_rdata;
   logic [4:0]           l1_rd_out;
   logic                 l1_rvalid, l1_store_done, l1_ready, l1_rsp_err;
@@ -206,7 +211,7 @@ module rv10k_riscv_rvv_core #(
     .clk            (clk),
     .rst_n          (rst_n),
     .core_req_addr  (lsu_addr),
-    .core_req_valid ((is_load | is_store) & l1_ready & (lsu_addr < 40'h055_0000_0000)),
+    .core_req_valid ((is_load | is_store) & l1_ready & store_supported & (lsu_addr < 40'h0FA_0000_0000)),
     .core_req_we    (is_store),
     .core_req_rd    (rd),
     .core_req_wdata ((funct3 == 3'b110) ? vs2_forwarded : {16{rs2_val}}),
@@ -345,8 +350,12 @@ module rv10k_riscv_rvv_core #(
             pc_q    <= branch_taken ? (pc_q + imm_b[ADDR_WIDTH-1:0]) : (pc_q + 40'd4);
             state_q <= CU_FETCH;
           end else if (is_load || is_store) begin
-            if (lsu_addr >= 40'h055_0000_0000) begin
-              // Out of 340 GB global address range -> raise exception
+            if (!store_supported) begin
+              // Unsupported store width/alignment (SB/SH/SW or misaligned SD) -> trap, no memory write
+              exception_flag <= 1'b1;
+              state_q        <= CU_DONE;
+            end else if (lsu_addr >= 40'h0FA_0000_0000) begin
+              // Out of 1,000 GiB global address range -> raise exception
               exception_flag <= 1'b1;
               state_q        <= CU_DONE;
             end else if (l1_ready) begin
@@ -370,8 +379,8 @@ module rv10k_riscv_rvv_core #(
                 state_q <= CU_BARRIER;
               end
             end else begin
-              // CSRRS rd, mhartid, x0
-              if (rd != 5'd0) gpr_x[rd] <= 64'(CORE_GLOBAL_ID);
+              // Zicsr read: only mhartid (CSR 0xF14) is implemented; every other CSR address reads 0
+              if (rd != 5'd0) gpr_x[rd] <= (ir_q[31:20] == 12'hF14) ? 64'(CORE_GLOBAL_ID) : 64'd0;
               pc_q    <= pc_q + 40'd4;
               state_q <= CU_FETCH;
             end

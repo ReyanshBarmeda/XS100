@@ -16,9 +16,9 @@ package rv10k_pkg;
   parameter int TOTAL_CLUSTER_CORES        = NUM_PCB_BOARDS * CORES_PER_PCB;       // 10,000
   parameter int SIMT_LANES_PER_CU          = 32;   // 32 x 32-bit lanes = 1,024-bit SIMT/Vector Datapath
   parameter int RVV_VLEN_BITS              = 1024;
-  parameter int HBM3E_RAW_GB_PER_PCB       = 36;
-  parameter int HBM3E_USE_GB_PER_PCB       = 34;
-  parameter int TOTAL_UNIFIED_VRAM_GB      = 340;
+  parameter int HBM3E_RAW_GB_PER_PCB       = 108;  // 3 x 36 GB 12-Hi HBM3E stacks per board
+  parameter int HBM3E_USE_GB_PER_PCB       = 100;  // 100 GiB usable slice + inline ECC region per board
+  parameter int TOTAL_UNIFIED_VRAM_GB      = 1000; // 10 x 100 GiB = 1,000 GiB (about 1.07 TB) global address map
 
   parameter int XS100_MEM_TIMEOUT_CYCLES   = 256;
   parameter logic [9:0] XS100_DMA_MASTER_ID = 10'h3FF;

@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: |
           fail=0
-          make -n iverilog-sim | head -1 | while IFS= read -r cmd; do
+          make -n iverilog-sim | while IFS= read -r cmd; do
             [ -z "$cmd" ] && continue
             echo "### $cmd"
             if ! timeout 300 bash -c "$cmd"; then

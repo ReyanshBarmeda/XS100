@@ -28,7 +28,7 @@ module rv10k_riscv_1k_node_soc #(
   parameter int NODE_ID            = 0,    // 0..9 (10 PCBs = 10,000 Cores at full scale)
   parameter int RVV_CLUSTERS       = 4,    // 4x 250-Core Tiles per Node
   parameter int CORES_PER_CLUSTER  = 250,  // 250 Cores per Tile
-  parameter int HBM3E_USABLE_GB    = 34,   // 34 GB usable slice + 2 GB ECC per Node
+  parameter int HBM3E_USABLE_GB    = 100,  // 100 GiB usable slice + inline ECC region per Node
   parameter int CXL_LANES          = 16    // 16-lane Host + Mesh interface
 ) (
   input  logic                  refclk_100m_p,
@@ -256,7 +256,7 @@ module rv10k_riscv_1k_node_soc #(
   );
 
   // Forward declarations for directory & copper mesh signals
-  logic [35:0]   hbm_local_addr, hbm_ecc_addr;
+  logic [36:0]   hbm_local_addr, hbm_ecc_addr;
   logic          hbm_cmd_valid, hbm_cmd_we;
   logic [9:0]    hbm_req_id;
   logic [1023:0] hbm_wdata;
@@ -325,11 +325,11 @@ module rv10k_riscv_1k_node_soc #(
   assign eth_dma_req_ready = dma_wins;
 
   // Arbitrate Local Directory Command vs. Incoming Remote Fabric Request into Local HBM3E
-  localparam logic [39:0] SLICE_BYTES = 40'h08_8000_0000;
+  localparam logic [39:0] SLICE_BYTES = 40'h19_0000_0000;
   wire [39:0] node_base_addr   = 40'(board_slot_id) * SLICE_BYTES;
-  wire [35:0] rem_local_offset = (fabric_rx_req_addr_i >= node_base_addr)
-                                 ? 36'(fabric_rx_req_addr_i - node_base_addr)
-                                 : 36'h8_8000_0000;
+  wire [36:0] rem_local_offset = (fabric_rx_req_addr_i >= node_base_addr)
+                                 ? 37'(fabric_rx_req_addr_i - node_base_addr)
+                                 : 37'h19_0000_0000;
 
   assign fabric_rx_req_ready_o = !hbm_cmd_valid && !tx_rsp_pend_q;
   wire accept_remote_req       = fabric_rx_req_valid_i && fabric_rx_req_ready_o;
@@ -338,11 +338,16 @@ module rv10k_riscv_1k_node_soc #(
   // Fires on incoming remote fabric write, 100GbE DMA write, or CXL mesh RX snoop
   wire        rem_write_snoop = accept_remote_req && fabric_rx_req_we_i;
   wire        dma_write_snoop = dma_wins && eth_dma_req_we;
-  wire        cxl_mesh_snoop  = (^mesh_cxl_rx_p);
+  // The mesh RX pins are raw SerDes lanes, not a snoop channel. The old `^mesh_cxl_rx_p` term held
+  // a snoop valid high whenever the neighbour's last flit address bits had odd parity, causing
+  // continuous spurious invalidations. Real remote writes are already snooped via `rem_write_snoop`.
+  wire        cxl_mesh_snoop  = 1'b0;
   wire        soc_snoop_valid = rem_write_snoop | dma_write_snoop | cxl_mesh_snoop;
-  wire [39:0] soc_snoop_addr  = rem_write_snoop ? {4'd0, rem_local_offset} :
+  // L1 tags are built from the GLOBAL address, so a remote write must snoop with the global address
+  // (`fabric_rx_req_addr_i`), not the board-local HBM offset (which only matches on board 0).
+  wire [39:0] soc_snoop_addr  = rem_write_snoop ? fabric_rx_req_addr_i :
                                 dma_write_snoop ? eth_dma_req_addr[39:0] :
-                                                  {24'h0, mesh_cxl_rx_p};
+                                                  40'd0;
 
   genvar cl;
   generate
@@ -434,7 +439,7 @@ module rv10k_riscv_1k_node_soc #(
     end
   end
 
-  // Instantiate CXL 3.0 340 GB Home Agent & Directory Decoder
+  // Instantiate CXL 3.0 1 TB (1,000 GiB) Home Agent & Directory Decoder
   rv10k_cxl3_hdm_directory #(
     .LOCAL_NODE_ID(NODE_ID)
   ) u_hdm_directory (
@@ -464,15 +469,15 @@ module rv10k_riscv_1k_node_soc #(
     .mesh_flit_valid        (mesh_flit_valid)
   );
 
-  wire [35:0]   hbm_mux_addr  = hbm_cmd_valid ? hbm_local_addr : rem_local_offset;
+  wire [36:0]   hbm_mux_addr  = hbm_cmd_valid ? hbm_local_addr : rem_local_offset;
   wire          hbm_mux_valid = hbm_cmd_valid | accept_remote_req;
   wire          hbm_mux_we    = hbm_cmd_valid ? hbm_cmd_we     : fabric_rx_req_we_i;
   wire [9:0]    hbm_mux_id    = hbm_cmd_valid ? hbm_req_id     : fabric_rx_req_id_i;
   wire [1023:0] hbm_mux_wdata = hbm_cmd_valid ? hbm_wdata      : fabric_rx_req_wdata_i;
   wire [15:0]   hbm_mux_wstrb = hbm_cmd_valid ? hbm_wstrb      : fabric_rx_req_wstrb_i;
 
-  // Instantiate 1,024-bit 36 GB 12-Hi HBM3E Behavioral Controller (34 GB Usable + 2 GB ECC)
-  logic [35:0] phy_row_col, phy_ecc_reg;
+  // Instantiate 1,024-bit HBM3E Behavioral Controller (100 GiB Usable + inline ECC)
+  logic [36:0] phy_row_col, phy_ecc_reg;
   logic [63:0] phy_ecc_code;
 
   rv10k_hbm3e_36gb_ctrl_ecc u_hbm3e_ctrl (
