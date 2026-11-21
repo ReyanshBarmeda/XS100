@@ -151,8 +151,8 @@ module tb_x10000_single_cu_corrected;
     end
 
     // Test 4: Out-of-Range Memory Access Detection (addr >= 1,000 GiB) at PC=0x80 (index 32)
-    imem_rom[32] = 32'h0010_0093; // addi x1, x0, 1
-    imem_rom[33] = 32'h0280_9093; // slli x1, x1, 40 -> 0x100_0000_0000 (1 TiB, > 1,000 GiB)
+    imem_rom[32] = 32'h0FB0_0093; // addi x1, x0, 0xFB
+    imem_rom[33] = 32'h0200_9093; // slli x1, x1, 32 -> 0xFB_0000_0000 (> 1,000 GiB)
     imem_rom[34] = 32'h0000_E103; // vle32.v v2, (x1) -> OOB trap
     imem_rom[35] = 32'h0010_0073; // ebreak
 
