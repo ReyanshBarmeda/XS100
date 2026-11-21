@@ -210,7 +210,7 @@ module rv10k_riscv_rvv_core #(
     .clk            (clk),
     .rst_n          (rst_n),
     .core_req_addr  (lsu_addr),
-    .core_req_valid ((is_load | is_store) & l1_ready & store_supported & (lsu_addr < 40'h055_0000_0000)),
+    .core_req_valid ((is_load | is_store) & l1_ready & store_supported & (lsu_addr < 40'h0FA_0000_0000)),
     .core_req_we    (is_store),
     .core_req_rd    (rd),
     .core_req_wdata ((funct3 == 3'b110) ? vs2_forwarded : {16{rs2_val}}),
@@ -353,8 +353,8 @@ module rv10k_riscv_rvv_core #(
               // Unsupported store width/alignment (SB/SH/SW or misaligned SD) -> trap, no memory write
               exception_flag <= 1'b1;
               state_q        <= CU_DONE;
-            end else if (lsu_addr >= 40'h055_0000_0000) begin
-              // Out of 340 GB global address range -> raise exception
+            end else if (lsu_addr >= 40'h0FA_0000_0000) begin
+              // Out of 1,000 GiB global address range -> raise exception
               exception_flag <= 1'b1;
               state_q        <= CU_DONE;
             end else if (l1_ready) begin

@@ -6,7 +6,7 @@
 //                2. Multi-Unit Cluster (`rv10k_250core_tile_cluster` with 4 independent
 //                   CUs = 128 parallel SIMT lanes + work-conserving NoC arbiter)
 //                3. 10-Board Distributed Cluster (`rv10k_10board_cluster_top` across
-//                   NODE_01..NODE_10, 340 GB CXL 3.0 directory routing, MESI snoop
+//                   NODE_01..NODE_10, 1,000 GiB CXL 3.0 directory routing, MESI snoop
 //                   back-invalidation, and SEC-DED ECC injection)
 //              Emits IEEE-1364 VCD waveform files (`x10000_single_cu.vcd` and
 //              `x10000_multi_cu_cluster.vcd`) and fails with nonzero exit code
@@ -68,7 +68,7 @@ struct Hbm3eCtrlRtl {
         ecc_ded    = false;
         if (!req_valid) return;
 
-        if (req_offset_addr >= 0x880000000ULL) { // >= 34 GB usable slice
+        if (req_offset_addr >= 0x1900000000ULL) { // >= 100 GiB usable slice
             addr_error = true;
             rsp_id     = req_id;
             rsp_rdata.fill(0);
@@ -443,7 +443,7 @@ struct GpuComputeUnitRtl {
                 } else if (opcode == 0x03 || opcode == 0x23) { // LOAD or STORE
                     bool is_st = (opcode == 0x23);
                     uint64_t addr = uint64_t(int64_t(rs1_val) + (is_st ? imm_s : imm_i));
-                    if (addr >= 0x05500000000ULL) { // >= 340 GB out-of-range check
+                    if (addr >= 0xFA00000000ULL) { // >= 1,000 GiB out-of-range check
                         exception_flag = true;
                         state_q = CU_DONE;
                     } else if (l1.core_req_ready()) {
@@ -704,8 +704,8 @@ int main() {
 
     // Verify Test 4: Out-of-Range Memory Access Detection & Exception Trap
     std::vector<uint32_t> rom_oob = {
-        enc_i(0x13, 1, 0, 0, 0x35),      // addi x1, x0, 0x35
-        enc_i(0x13, 1, 1, 1, 34),        // slli x1, x1, 34  -> x1 = 0xD400000000 (> 340 GB!)
+        enc_i(0x13, 1, 0, 0, 0xFB),      // addi x1, x0, 0xFB
+        enc_i(0x13, 1, 1, 1, 32),        // slli x1, x1, 32  -> x1 = 0xFB00000000 (> 1,000 GiB!)
         enc_i(0x03, 2, 6, 1, 0),         // vle32.v v2, (x1) -> triggers OOB exception
         enc_i(0x73, 0, 0, 0, 1)
     };
@@ -715,12 +715,12 @@ int main() {
         if (cu.kernel_done()) break;
     }
     assert(cu.exception_flag && "Out-of-range memory access did not trigger exception_flag!");
-    // Also test HBM3E controller's own 34 GB slice boundary guard (offset >= 0x8_8000_0000)
-    hbm.tick(true, false, 0x890000000ULL, 7, Vec1024{});
+    // Also test HBM3E controller's own 100 GiB slice boundary guard (offset >= 0x19_0000_0000)
+    hbm.tick(true, false, 0x1910000000ULL, 7, Vec1024{});
     assert(hbm.addr_error && "HBM3E controller did not flag out-of-range ECC region access!");
     std::cout << "[PASS] TEST 4 (Out-of-Range Memory Access & HBM3E Boundary Protection):\n"
               << "       CU `exception_flag` = " << cu.exception_flag
-              << " on >=340 GB address | HBM3E `addr_error` = " << hbm.addr_error
+              << " on >=1,000 GiB address | HBM3E `addr_error` = " << hbm.addr_error
               << " on reserved ECC region\n\n";
 
     // Verify Test 5: HBM3E SEC-DED Single-Bit Error Correction & Double-Bit Fault Detection
@@ -871,7 +871,7 @@ int main() {
 
     int cross_board_flits = 0;
     int snoop_invalidations = 0;
-    const uint64_t SLICE_BYTES = 34ULL << 30; // 0x08_8000_0000
+    const uint64_t SLICE_BYTES = 100ULL << 30; // 0x19_0000_0000
 
     for (int src_board = 0; src_board < 10; ++src_board) {
         int dst_board = (src_board + 1) % 10;
@@ -910,8 +910,8 @@ int main() {
         assert(board_hbm[decoded_node].rsp_valid && board_hbm[decoded_node].rsp_rdata[0] == new_payload[0]);
     }
 
-    std::cout << "[PASS] TEST 8 (10-Board Cluster 340 GB CXL 3.0 Directory & MESI Snoop Coherency):\n"
-              << "       10/10 Node PCBs (`NODE_01`..`NODE_10`) decoded 34 GB slices (`0x08_8000_0000` B)\n"
+    std::cout << "[PASS] TEST 8 (10-Board Cluster 1,000 GiB CXL 3.0 Directory & MESI Snoop Coherency):\n"
+              << "       10/10 Node PCBs (`NODE_01`..`NODE_10`) decoded 100 GiB slices (`0x19_0000_0000` B)\n"
               << "       Cross-Board Copper Mesh Write/Read Flits = " << cross_board_flits << "/10\n"
               << "       Hardware L1 MESI Back-Invalidation Snoops = " << snoop_invalidations << "/10 (`MESI_S -> MESI_I`)\n\n";
 

@@ -22,9 +22,9 @@ package rv10k_pkg;
   parameter int TOTAL_CLUSTER_CORES        = NUM_PCB_BOARDS * CORES_PER_PCB;       // 10,000
   parameter int SIMT_LANES_PER_CU          = 32;   // 32 x 32-bit lanes = 1,024-bit SIMT/Vector Datapath
   parameter int RVV_VLEN_BITS              = 1024;
-  parameter int HBM3E_RAW_GB_PER_PCB       = 36;   // Nominal 36 GB HBM3E stack per board (architectural target)
-  parameter int HBM3E_USE_GB_PER_PCB       = 34;   // 34 GB usable slice + 2 GB inline ECC region per board
-  parameter int TOTAL_UNIFIED_VRAM_GB      = 340;  // 10 x 34 GB = 340 GB global address map
+  parameter int HBM3E_RAW_GB_PER_PCB       = 108;  // 3 x 36 GB 12-Hi HBM3E stacks per board
+  parameter int HBM3E_USE_GB_PER_PCB       = 100;  // 100 GiB usable slice + inline ECC region per board
+  parameter int TOTAL_UNIFIED_VRAM_GB      = 1000; // 10 x 100 GiB = 1,000 GiB (about 1.07 TB) global address map
 
   // XS100 Compute-to-Memory Integration Contract Constants
   parameter int XS100_MEM_TIMEOUT_CYCLES   = 256;      // Bounded watchdog limit for CU_WAIT_MEM
@@ -57,7 +57,7 @@ package rv10k_pkg;
   // XS100 Memory Transaction Response Status Codes
   typedef enum logic [1:0] {
     MEM_RSP_OK          = 2'b00, // Normal completion
-    MEM_RSP_ERR_OOB     = 2'b01, // Out-of-bounds physical/slice address (>= 34 GB per node or >= 340 GB global)
+    MEM_RSP_ERR_OOB     = 2'b01, // Out-of-bounds physical/slice address (>= 100 GiB per node or >= 1,000 GiB global)
     MEM_RSP_ERR_ECC_DED = 2'b10, // Uncorrectable double-bit ECC fault
     MEM_RSP_ERR_TIMEOUT = 2'b11  // Unroutable remote/fabric target or watchdog timeout
   } xs100_mem_status_e;
@@ -70,7 +70,7 @@ package rv10k_pkg;
     logic [3:0]    src_pcb_id;     // 0..9
     logic [3:0]    dst_pcb_id;     // 0..9
     logic [9:0]    req_core_id;    // 0..999 on source PCB (or 10'h3FF for DMA)
-    logic [39:0]   global_addr;    // 40-bit Unified Address (0 .. 340 GB)
+    logic [39:0]   global_addr;    // 40-bit Unified Address (0 .. 1,000 GiB)
     logic [2:0]    cxl_cmd;        // 0=RdShared, 1=RdOwn, 2=WrBack, 3=BackInv, 4=RspData
     logic          addr_error;     // Out-of-bounds or unmapped address error flag
     logic [1023:0] data_line;      // 128-Byte Cacheline / 32-Lane Vector Payload

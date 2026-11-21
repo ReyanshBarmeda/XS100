@@ -20,7 +20,7 @@
 //                Suite  8: Cross-board remote write & remote read returning Node 1's actual HBM3E data & ID
 //                Suite  9: Concurrent local (Node 0) + remote (Node 1) read completion (`rem_rsp_fifo`)
 //                Suite 10: HBM3E single-bit ECC correction (`SEC`) & double-bit fault (`DED`) propagation
-//                Suite 11: Out-of-bounds (`>= 340 GB` & unpopulated remote node) error propagation
+//                Suite 11: Out-of-bounds (`>= 1,000 GiB` & unpopulated remote node) error propagation
 //                Suite 12: Bounded 256-cycle core memory watchdog timeout & L1 `core_req_abort` recovery
 //                Suite 13: Mid-transaction asynchronous reset recovery & subsequent clean kernel run
 // =============================================================================
@@ -298,7 +298,7 @@ module tb_xs100_compute_mem_integration;
 
     // (Moved here from the start of the test: lines 5 and 7 are also CU 3's A operand and CU 1's B operand
     //  for Suite 2, so populating the remote-test patterns up front corrupted CU 3's result.)
-    // Populate Line 5 (0x280) on Node 0 (Local) and Node 1 (Remote: 40'h08_8000_0280) with distinct 1024b patterns for Suites 8 & 9
+    // Populate Line 5 (0x280) on Node 0 (Local) and Node 1 (Remote: 40'h19_0000_0280) with distinct 1024b patterns for Suites 8 & 9
     for (int w = 0; w < 16; w++) begin
       dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[5][w*64 +: 64]       = 64'hAAAA_0000_0000_0000 + 64'(w);
       dut.gen_riscv_node_pcb[1].u_node_pcb.u_hbm3e_ctrl.mem_array[5][w*64 +: 64] = 64'hBBBB_9999_0000_0000 + 64'(w);
@@ -318,16 +318,16 @@ module tb_xs100_compute_mem_integration;
         end
       end
       begin
-        // Concurrently issue 100GbE DMA Write & Read to Remote Node 1 (48'h0008_8000_0400 -> Node 1 line 8)
+        // Concurrently issue 100GbE DMA Write & Read to Remote Node 1 (48'h0019_0000_0400 -> Node 1 line 8)
         logic [7:0]  r_type;
         logic [47:0] r_data;
         bit          r_to;
-        send_eth_pkt(8'h05, 16'h0003, 48'h0008_8000_0400, 48'hFACE_B00C_2026, r_type, r_data, r_to);
+        send_eth_pkt(8'h05, 16'h0003, 48'h0019_0000_0400, 48'hFACE_B00C_2026, r_type, r_data, r_to);
         if (r_to || (r_type !== 8'h08)) begin
           $display("[FAIL] Suite 7/8: Concurrent 100GbE Remote DMA Write to Node 1 failed");
           err_cnt++;
         end
-        send_eth_pkt(8'h06, 16'h0004, 48'h0008_8000_0400, 48'd0, r_type, r_data, r_to);
+        send_eth_pkt(8'h06, 16'h0004, 48'h0019_0000_0400, 48'd0, r_type, r_data, r_to);
         if (r_to || (r_type !== 8'h07) || (r_data !== 48'hFACE_B00C_2026)) begin
           $display("[FAIL] Suite 7/8: Concurrent 100GbE Remote DMA Readback from Node 1 failed (got %h)", r_data);
           err_cnt++;
@@ -380,16 +380,16 @@ module tb_xs100_compute_mem_integration;
     end
 
     // =========================================================================
-    // Suite 11: Out-of-Bounds (`>= 340 GB` & Unpopulated Node 5) Fault Propagation
+    // Suite 11: Out-of-Bounds (`>= 1,000 GiB` & Unpopulated Node 5) Fault Propagation
     // =========================================================================
     run_node0_kernel(40'h00_0000_00B0, 1000, t_out);
     if (t_out || !node0_any_exc) begin
-      $display("[FAIL] Suite 11a: Global OOB (>= 340 GB) load did not assert exception_flag");
+      $display("[FAIL] Suite 11a: Global OOB (>= 1,000 GiB) load did not assert exception_flag");
       err_cnt++;
     end
-    // Also test 100GbE DMA Read to unpopulated Node 5 (`48'h002A_8000_0100`) -> must return NACK (8'h0B)
+    // Also test 100GbE DMA Read to unpopulated Node 5 (`48'h007D_0000_0100`) -> must return NACK (8'h0B)
     repeat (4) @(posedge clk_eth);
-    send_eth_pkt(8'h06, 16'h0005, 48'h002A_8000_0100, 48'd0, eth_rsp_type, eth_rsp_data, t_out);
+    send_eth_pkt(8'h06, 16'h0005, 48'h007D_0000_0100, 48'd0, eth_rsp_type, eth_rsp_data, t_out);
     if (t_out || (eth_rsp_type !== 8'h0B)) begin
       $display("[FAIL] Suite 11b: DMA Read to unpopulated Node 5 did not return X10K_PKT_DMA_NACK_RETX (got %h)", eth_rsp_type);
       err_cnt++;

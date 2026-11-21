@@ -8,7 +8,7 @@
 //                   - Test 1: 32-Lane Parallel Vector Addition `C[i] = A[i] + B[i]`
 //                   - Test 2: 32-Lane Tensor FMA `D[i] = A[i]*B[i] + C[i]`
 //                   - Test 3: SIMT Predicated Branch Divergence (`VMSLT.VV` + masked `VADD.VV`)
-//                   - Test 4: Out-of-Range Memory Access Detection (`addr >= 340 GB`)
+//                   - Test 4: Out-of-Range Memory Access Detection (`addr >= 1,000 GiB`)
 //                   - Test 5: Mid-Execution Asynchronous Reset & Recovery
 // =============================================================================
 `timescale 1ns / 1ps
@@ -150,9 +150,9 @@ module tb_x10000_single_cu_corrected;
       if (dut_hbm.mem_array[10][lane*32 +: 32] !== exp_e) err_cnt++;
     end
 
-    // Test 4: Out-of-Range Memory Access Detection (addr >= 340 GB) at PC=0x80 (index 32)
-    imem_rom[32] = 32'h0350_0093; // addi x1, x0, 0x35
-    imem_rom[33] = 32'h0220_9093; // slli x1, x1, 34 -> 0xD4_0000_0000 (> 340 GB)
+    // Test 4: Out-of-Range Memory Access Detection (addr >= 1,000 GiB) at PC=0x80 (index 32)
+    imem_rom[32] = 32'h0010_0093; // addi x1, x0, 1
+    imem_rom[33] = 32'h0280_9093; // slli x1, x1, 40 -> 0x100_0000_0000 (1 TiB, > 1,000 GiB)
     imem_rom[34] = 32'h0000_E103; // vle32.v v2, (x1) -> OOB trap
     imem_rom[35] = 32'h0010_0073; // ebreak
 

@@ -181,7 +181,7 @@ module x10000_gpu_cu #(
     .clk            (clk),
     .rst_n          (rst_n),
     .core_req_addr  (lsu_addr),
-    .core_req_valid ((is_load | is_store) & l1_ready & store_supported & (lsu_addr < 40'h055_0000_0000)),
+    .core_req_valid ((is_load | is_store) & l1_ready & store_supported & (lsu_addr < 40'h0FA_0000_0000)),
     .core_req_we    (is_store),
     .core_req_rd    (rd),
     .core_req_wdata ((funct3 == 3'b110) ? vs2_forwarded : {16{rs2_val}}),
@@ -316,7 +316,7 @@ module x10000_gpu_cu #(
               // Unsupported store width/alignment (SB/SH/SW or misaligned SD) -> trap, no memory write
               exception_flag <= 1'b1;
               state_q        <= CU_DONE;
-            end else if (lsu_addr >= 40'h055_0000_0000) begin
+            end else if (lsu_addr >= 40'h0FA_0000_0000) begin
               exception_flag <= 1'b1;
               state_q        <= CU_DONE;
             end else if (l1_ready) begin

@@ -3,7 +3,7 @@
 // Description: Self-Checking SystemVerilog Testbench for RV10K-340G
 //              Verifies 10 Node PCBs x 4 Clusters/PCB x 250 Cores/Cluster
 //              = 10,000 Active 64-bit RISC-V RV64GCV + 1024-bit RVV 1.0 Cores,
-//              340 GB CXL 3.0 Unified HBM3E Address Decoding, Inline SEC-DED ECC,
+//              1 TB (1,000 GiB) CXL 3.0 Unified HBM3E Address Decoding, Inline SEC-DED ECC,
 //              and GB300 Copper Backplane Coherent Mesh Routing.
 // =============================================================================
 `timescale 1ns / 1ps

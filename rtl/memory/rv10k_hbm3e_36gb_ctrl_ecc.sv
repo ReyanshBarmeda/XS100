@@ -1,7 +1,7 @@
 // =============================================================================
 // File: rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv
 // Project: XS100 Compute & Accelerator Platform (formerly X10000 / RV10K-340G)
-// Description: 1,024-bit HBM3E 12-Hi Memory Controller (34 GB Usable + 2 GB Inline ECC)
+// Description: 1,024-bit HBM3E 12-Hi Memory Controller (100 GiB Usable + inline ECC region)
 //              Features:
 //                1. Backing memory storage (`mem_array` + `ecc_array`) with
 //                   technology-portable SRAM inference attributes (`ram_style = "ultra"`).
@@ -24,7 +24,7 @@ module rv10k_hbm3e_36gb_ctrl_ecc #(
 ) (
   input  logic          clk_hbm_2300m,
   input  logic          rst_n,
-  input  logic [35:0]   req_offset_addr, // 0 .. 34 GB (0x0 .. 0x8_7FFF_FFFF)
+  input  logic [36:0]   req_offset_addr, // 0 .. 100 GiB (0x0 .. 0x18_FFFF_FFFF)
   input  logic          req_valid,
   input  logic          req_we,
   input  logic [9:0]    req_id,
@@ -35,8 +35,8 @@ module rv10k_hbm3e_36gb_ctrl_ecc #(
   output logic [9:0]    rsp_id,
   output logic          rsp_valid,
   output logic          addr_error,
-  output logic [35:0]   phy_row_col_addr,
-  output logic [35:0]   phy_ecc_region_addr,
+  output logic [36:0]   phy_row_col_addr,
+  output logic [36:0]   phy_ecc_region_addr,
   output logic [63:0]   inline_ecc_code,
   output logic          ecc_single_bit_corrected,
   output logic          ecc_double_bit_fault
@@ -46,7 +46,7 @@ module rv10k_hbm3e_36gb_ctrl_ecc #(
   logic [SIM_MEM_LINES-1:0] ecc_valid_q;
 
   wire [11:0] line_idx        = 12'(int'(req_offset_addr[18:7]) % SIM_MEM_LINES);
-  wire        in_usable_range = (req_offset_addr < 36'h8_8000_0000);
+  wire        in_usable_range = (req_offset_addr < 37'h19_0000_0000);
 
   function automatic logic [63:0] compute_secded(input logic [1023:0] data);
     logic [63:0] syn;
@@ -84,7 +84,7 @@ module rv10k_hbm3e_36gb_ctrl_ecc #(
           rsp_valid  <= 1'b1;
         end else begin
           phy_row_col_addr    <= req_offset_addr;
-          phy_ecc_region_addr <= 36'h8_8000_0000 + (req_offset_addr >> 4);
+          phy_ecc_region_addr <= 37'h19_0000_0000 + (req_offset_addr >> 4);
           if (req_we) begin
             logic [1023:0] merged_line;
             merged_line = mem_array[line_idx];

@@ -79,7 +79,7 @@ module rv10k_250core_tile_cluster #(
   //   - PC 0x40 (words 16..22): Kernel 1 — Sub-line 64b Scalar LD (offsets 24 & 40), L1 Hit, ADD, SD, FENCE Barrier
   //   - PC 0x60 (words 24..35): Kernel 2 — Concurrent Cross-Board Remote (Even Cores -> Node 1) & Local (Odd Cores -> Node 0) Read/Write
   //   - PC 0xA0 (words 40..42): Kernel 3 — Uncached Vector Load from 0x700 (Line 14) for SEC/DED/Watchdog Fault Tests
-  //   - PC 0xB0 (words 44..47): Kernel 4 — Out-of-Bounds Global Address (>= 340 GB = 40'h55_0000_0000) Trap Test
+  //   - PC 0xB0 (words 44..47): Kernel 4 — Out-of-Bounds Global Address (>= 1,000 GiB = 40'hFA_0000_0000) Trap Test
   function automatic logic [31:0] fetch_kernel_rom(input logic [ADDR_WIDTH-1:0] pc);
     case (pc[7:2])
       // Kernel 0 (0x00): Default Multi-Core SIMT Vector Add
@@ -110,9 +110,9 @@ module rv10k_250core_tile_cluster #(
       6'd25: fetch_kernel_rom = 32'h0010_F093; // andi x1, x1, 1 (0 for even cores, 1 for odd cores)
       6'd26: fetch_kernel_rom = 32'h0010_0113; // addi x2, x0, 1
       6'd27: fetch_kernel_rom = 32'h4011_0133; // sub  x2, x2, x1 (1 for even cores -> Node 1; 0 for odd cores -> Node 0)
-      6'd28: fetch_kernel_rom = 32'h0110_0193; // addi x3, x0, 17 (0x11)
-      6'd29: fetch_kernel_rom = 32'h01F1_9193; // slli x3, x3, 31 (40'h08_8000_0000 = 34 GB Node 1 base)
-      6'd30: fetch_kernel_rom = 32'h0221_81B3; // mul  x3, x3, x2 (Even: 40'h08_8000_0000; Odd: 40'h00_0000_0000)
+      6'd28: fetch_kernel_rom = 32'h0190_0193; // addi x3, x0, 25 (0x19)
+      6'd29: fetch_kernel_rom = 32'h0201_9193; // slli x3, x3, 32 (40'h19_0000_0000 = 100 GiB Node 1 base)
+      6'd30: fetch_kernel_rom = 32'h0221_81B3; // mul  x3, x3, x2 (Even: 40'h19_0000_0000; Odd: 40'h00_0000_0000)
       6'd31: fetch_kernel_rom = 32'h2801_8213; // addi x4, x3, 0x280 (Line 5 on target node)
       6'd32: fetch_kernel_rom = 32'h0002_6203; // vle32.v v4, (x4) (Concurrent Remote + Local Read)
       6'd33: fetch_kernel_rom = 32'h3801_8293; // addi x5, x3, 0x380 (Line 7 on target node)
@@ -122,9 +122,9 @@ module rv10k_250core_tile_cluster #(
       6'd40: fetch_kernel_rom = 32'h7000_0193; // addi x3, x0, 0x700 (Line 14)
       6'd41: fetch_kernel_rom = 32'h0001_E283; // vle32.v v5, (x3)
       6'd42: fetch_kernel_rom = 32'h0010_0073; // ebreak
-      // Kernel 4 (0xB0): Out-of-Bounds Global Address (>= 340 GB = 40'h55_0000_0000) Trap Test
-      6'd44: fetch_kernel_rom = 32'h0550_0193; // addi x3, x0, 85 (0x55)
-      6'd45: fetch_kernel_rom = 32'h0201_9193; // slli x3, x3, 32 (40'h55_0000_0000 = 340 GB boundary)
+      // Kernel 4 (0xB0): Out-of-Bounds Global Address (>= 1,000 GiB = 40'hFA_0000_0000) Trap Test
+      6'd44: fetch_kernel_rom = 32'h0FA0_0193; // addi x3, x0, 250 (0xFA)
+      6'd45: fetch_kernel_rom = 32'h0201_9193; // slli x3, x3, 32 (40'hFA_0000_0000 = 1,000 GiB boundary)
       6'd46: fetch_kernel_rom = 32'h0001_E303; // vle32.v v6, (x3) -> triggers OOB exception_flag
       6'd47: fetch_kernel_rom = 32'h0010_0073; // ebreak
       default: fetch_kernel_rom = 32'h0010_0073;

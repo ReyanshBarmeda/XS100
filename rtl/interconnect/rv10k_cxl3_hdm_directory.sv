@@ -6,12 +6,12 @@
 //              Repaired:
 //                1. Replaces unsynthesizable 40-bit `/` and `%` and removes `break;`
 //                   inside `always_comb` loop by using a clean ascending range compare
-//                   across the 10 x 34 GB slices (`0x08_8000_0000` bytes/board).
+//                   across the 10 x 100 GiB slices (`0x19_0000_0000` bytes/board).
 //                2. Preserves `req_wdata`, `req_we`, and `req_id` on both local HBM3E
 //                   and remote CXL Copper Mesh transactions.
-//                3. Routes global out-of-range addresses (`>= 340 GB`, i.e.,
+//                3. Routes global out-of-range addresses (`>= 1,000 GiB`, i.e.,
 //                   `>= 10 * SLICE_BYTES`) to the local HBM controller's reserved
-//                   out-of-bounds offset (`36'h8_8000_0000`) so `addr_error` asserts
+//                   out-of-bounds offset (`37'h19_0000_0000`) so `addr_error` asserts
 //                   deterministically instead of emitting a bogus remote Node 9 flit.
 // =============================================================================
 `timescale 1ns / 1ps
@@ -30,8 +30,8 @@ module rv10k_cxl3_hdm_directory #(
   input  logic [DATA_WIDTH-1:0] req_wdata,
   input  logic [15:0]           req_wstrb = 16'hFFFF,
   // Local HBM3E Controller Port
-  output logic [35:0]           hbm_local_addr,
-  output logic [35:0]           hbm_ecc_addr,
+  output logic [36:0]           hbm_local_addr,
+  output logic [36:0]           hbm_ecc_addr,
   output logic                  hbm_cmd_valid,
   output logic                  hbm_cmd_we,
   output logic [9:0]            hbm_req_id,
@@ -47,26 +47,26 @@ module rv10k_cxl3_hdm_directory #(
   output logic [15:0]           mesh_flit_wstrb,
   output logic                  mesh_flit_valid
 );
-  localparam logic [39:0] SLICE_BYTES      = 40'h08_8000_0000; // 34 GB per Node PCB
-  localparam logic [39:0] GLOBAL_MAX_BYTES = 40'h55_0000_0000; // 10 x 34 GB = 340 GB
+  localparam logic [39:0] SLICE_BYTES      = 40'h19_0000_0000; // 100 GiB per Node PCB
+  localparam logic [39:0] GLOBAL_MAX_BYTES = 40'hFA_0000_0000; // 10 x 100 GiB = 1,000 GiB
 
   logic [3:0]  target_node;
-  logic [35:0] local_offset;
+  logic [36:0] local_offset;
   logic        global_oob;
 
   // Synthesizable 10-slice ascending range decoder (no 40-bit divider and no `break` statement)
   always_comb begin
     target_node  = 4'd0;
-    local_offset = req_global_addr[35:0];
+    local_offset = req_global_addr[36:0];
     global_oob   = (req_global_addr >= GLOBAL_MAX_BYTES);
     if (global_oob) begin
       target_node  = strap_node_id;
-      local_offset = 36'h8_8000_0000; // Reserved OOB offset >= 34 GB triggers HBM addr_error
+      local_offset = 37'h19_0000_0000; // Reserved OOB offset >= 100 GiB triggers HBM addr_error
     end else begin
       for (int n = 0; n < 10; n++) begin
         if (req_global_addr >= (40'(n) * SLICE_BYTES)) begin
           target_node  = 4'(n);
-          local_offset = 36'(req_global_addr - (40'(n) * SLICE_BYTES));
+          local_offset = 37'(req_global_addr - (40'(n) * SLICE_BYTES));
         end
       end
     end
@@ -92,7 +92,7 @@ module rv10k_cxl3_hdm_directory #(
     end else if (req_valid) begin
       if (target_node == strap_node_id) begin
         hbm_local_addr          <= local_offset;
-        hbm_ecc_addr            <= 36'h8_8000_0000 + (local_offset >> 4);
+        hbm_ecc_addr            <= 37'h19_0000_0000 + (local_offset >> 4);
         hbm_cmd_valid           <= 1'b1;
         hbm_cmd_we              <= req_we;
         hbm_req_id              <= req_id;
