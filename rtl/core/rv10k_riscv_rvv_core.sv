@@ -175,6 +175,7 @@ module rv10k_riscv_rvv_core #(
     .vec_valid        (is_vec_op),
     .rd_in            (rd),
     .vec_funct3       (funct3),
+    .vec_bf16         (ir_q[31]),
     .vec_masked       (~vm_bit),
     .vec_lane_mask    (v0_mask_fwd),
     .vs1_val          (vs1_forwarded),
