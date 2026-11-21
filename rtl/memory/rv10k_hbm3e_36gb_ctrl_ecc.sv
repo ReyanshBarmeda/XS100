@@ -148,6 +148,8 @@ module rv10k_hbm3e_36gb_ctrl_ecc #(
             logic          any_sec, any_ded;
             integer        rw;
             raw_line = mem_array[line_idx];
+            // Never-written (4-state X) lines read as zero (simulation only; real DRAM is initialised)
+            if ((^raw_line) === 1'bx) raw_line = '0;
             // Backdoor-initialised lines have no stored code yet: encode the clean data so injected faults still decode
             stored_ecc = ecc_valid_q[line_idx] ? ecc_array[line_idx] : ecc_enc_line(raw_line);
             // Fault injection flips real stored bits (word 0): 01 = 1 bit (correctable), 10 = 2 bits (uncorrectable)
