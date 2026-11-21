@@ -96,6 +96,7 @@ eth100g-sim: $(ETH_TEST_BIN)
 iverilog-sim:
 	iverilog -g2012 -s tb_xs100_compute_mem_integration -o sim_reports/tb_xs100_compute_mem_integration.vvp $(SV_TOP_10BOARD_SRCS) rtl/tb/tb_xs100_compute_mem_integration.sv && vvp sim_reports/tb_xs100_compute_mem_integration.vvp
 	iverilog -g2012 -s tb_x10000_phase2_core -o sim_reports/tb_x10000_phase2_core.vvp $(SV_CORE_SRCS) $(SV_MEM_SRCS) rtl/tb/tb_x10000_phase2_core.sv && vvp sim_reports/tb_x10000_phase2_core.vvp
+	iverilog -g2012 -s tb_xs100_core_issue_rate -o sim_reports/tb_xs100_core_issue_rate.vvp $(SV_CORE_SRCS) $(SV_MEM_SRCS) rtl/tb/tb_xs100_core_issue_rate.sv && vvp sim_reports/tb_xs100_core_issue_rate.vvp
 	iverilog -g2012 -s tb_x10000_single_cu -o sim_reports/tb_x10000_single_cu.vvp $(SV_CORE_SRCS) $(SV_MEM_SRCS) rtl/tb/tb_x10000_single_cu.sv && vvp sim_reports/tb_x10000_single_cu.vvp
 	iverilog -g2012 -s tb_x10000_single_cu_corrected -o sim_reports/tb_x10000_single_cu_corrected.vvp $(SV_CORE_SRCS) $(SV_MEM_SRCS) rtl/tb/tb_x10000_single_cu_corrected.sv && vvp sim_reports/tb_x10000_single_cu_corrected.vvp
 	iverilog -g2012 -s tb_x10000_phase3_cluster_2_4 -o sim_reports/tb_x10000_phase3_cluster_2_4.vvp $(SV_CLUSTER_SRCS) rtl/interconnect/rv10k_cxl3_hdm_directory.sv $(SV_MEM_SRCS) rtl/tb/tb_x10000_phase3_cluster_2_4.sv && vvp sim_reports/tb_x10000_phase3_cluster_2_4.vvp
