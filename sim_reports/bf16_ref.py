@@ -86,7 +86,25 @@ def generate(n_ops=96, seed=0xB16B16):
             words += [a, b, acc, lane(a, b, acc)]
     return words
 
+KERNEL_ITERS = 64
+
+def generate_kernel(seed=0xC0DE):
+    """32-lane operands a,b (v1,v2) and expected v3 after KERNEL_ITERS chained vdot2 (acc starts at 0)."""
+    rng = random.Random(seed)
+    a = [(rand_bf16(rng, 3) << 16) | rand_bf16(rng, 3) for _ in range(32)]
+    b = [(rand_bf16(rng, 3) << 16) | rand_bf16(rng, 3) for _ in range(32)]
+    exp = []
+    for l in range(32):
+        acc = 0
+        for _ in range(KERNEL_ITERS):
+            acc = lane(a[l], b[l], acc)
+        exp.append(acc)
+    return a + b + exp
+
 if __name__ == "__main__":
+    kd = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(kd, "bf16_kernel_vectors.hex"), "w") as f:
+        f.write("\n".join("%08x" % x for x in generate_kernel()) + "\n")
     w = generate()
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bf16_vectors.hex")
     with open(out, "w") as f:

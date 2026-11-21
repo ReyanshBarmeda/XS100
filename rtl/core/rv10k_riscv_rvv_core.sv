@@ -78,8 +78,12 @@ module rv10k_riscv_rvv_core #(
   logic [31:0]           v0_mask_q;    // 32-lane SIMT predication mask
   logic [8:0]            mem_wait_cnt_q; // Bounded watchdog counter for CU_WAIT_MEM
 
-  assign imem_pc_out    = pc_q;
-  assign imem_req_valid = (state_q == CU_FETCH);
+  // Back-to-back issue: straight-line scalar-ALU / vector ops prefetch the next instruction while
+  // they execute, so the core sustains 1 such instruction per cycle (results are forwarded).
+  // Loads/stores/branches/MULDIV keep the FETCH -> EXECUTE -> wait path.
+  logic fast_seq;
+  assign imem_pc_out    = (state_q == CU_EXECUTE) ? (pc_q + 40'd4) : pc_q;
+  assign imem_req_valid = (state_q == CU_FETCH) || (state_q == CU_EXECUTE && fast_seq);
   assign kernel_done    = (state_q == CU_DONE);
   assign barrier_wait   = (state_q == CU_BARRIER);
 
@@ -118,6 +122,8 @@ module rv10k_riscv_rvv_core #(
   wire is_vec_op  = execute_fire && (opcode == OPC_OP_V);
   wire is_fence   = execute_fire && (opcode == OPC_MISC_MEM);
   wire is_system  = execute_fire && (opcode == OPC_SYSTEM);
+
+  assign fast_seq = (is_alu_reg & ~funct7[0]) | is_alu_imm | is_vec_op;
 
   // Forward declarations for writeback bypass muxes
   logic [63:0]          alu_res;
@@ -385,9 +391,16 @@ module rv10k_riscv_rvv_core #(
               state_q <= CU_FETCH;
             end
           end else begin
-            // Scalar ALU (`is_alu_reg | is_alu_imm`) or Vector Op (`is_vec_op`):
-            // Wait 1 cycle in `CU_WAIT_WB` so registered `alu_done`/`vec_done` commits cleanly
-            state_q <= CU_WAIT_WB;
+            if (fast_seq) begin
+              // Scalar ALU / Vector op: issue the next sequential instruction right away; the registered
+              // alu_done/vec_done commits next cycle and is forwarded to the following instruction.
+              pc_q <= pc_q + 40'd4;
+              if (imem_instr_valid) ir_q <= imem_instr_in;
+              else                  state_q <= CU_FETCH;
+            end else begin
+              // MULDIV (multi-cycle capable): wait in `CU_WAIT_WB` until `alu_done`
+              state_q <= CU_WAIT_WB;
+            end
           end
         end
 
