@@ -23,7 +23,7 @@ jobs:
           sudo apt-get install -y kicad
           kicad-cli version
 
-      - name: Run DRC on every board (informational: reports real violations, does not gate yet)
+      - name: "Run DRC on every board (informational, does not gate yet)"
         run: |
           mkdir -p drc_reports
           for f in pcb_cad/boards/*.kicad_pcb pcb_cad/rv10k_riscv_node.kicad_pcb; do
