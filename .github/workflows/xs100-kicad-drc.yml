@@ -1,0 +1,56 @@
+name: XS100 KiCad DRC
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "xs100-*"
+    paths:
+      - "pcb_cad/**"
+      - ".github/workflows/xs100-kicad-drc.yml"
+
+jobs:
+  drc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install KiCad 8 (kicad-cli)
+        run: |
+          sudo add-apt-repository -y ppa:kicad/kicad-8.0-releases
+          sudo apt-get update
+          sudo apt-get install -y kicad
+          kicad-cli version
+
+      - name: Run DRC on every board (informational: reports real violations, does not gate yet)
+        run: |
+          mkdir -p drc_reports
+          for f in pcb_cad/boards/*.kicad_pcb pcb_cad/rv10k_riscv_node.kicad_pcb; do
+            n=$(basename "$f" .kicad_pcb)
+            echo "### $f"
+            kicad-cli pcb drc --format json --severity-all --all-track-errors \
+              --output "drc_reports/$n.json" "$f" || echo "[kicad-cli rc=$?] (see report / parse errors above)"
+            python3 - "$n" <<'PY'
+          import json, sys, collections
+          n = sys.argv[1]
+          try:
+              d = json.load(open(f"drc_reports/{n}.json"))
+          except Exception as e:
+              print(f"  no report ({e})"); sys.exit(0)
+          c = collections.Counter()
+          for key in ("violations", "unconnected_items", "schematic_parity"):
+              for v in d.get(key, []):
+                  c[(key, v.get("type"), v.get("severity"))] += 1
+          print(f"  {n}: " + ("clean" if not c else ""))
+          for (k, t, s), cnt in c.most_common(12):
+              print(f"    {cnt:5d} x {k}/{t} [{s}]")
+          PY
+          done
+
+      - name: Upload DRC reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kicad-drc-reports
+          path: drc_reports/
