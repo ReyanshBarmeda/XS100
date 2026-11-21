@@ -478,7 +478,7 @@ module rv10k_riscv_1k_node_soc #(
 
   // Instantiate 1,024-bit HBM3E Behavioral Controller (100 GiB Usable + inline ECC)
   logic [36:0] phy_row_col, phy_ecc_reg;
-  logic [63:0] phy_ecc_code;
+  logic [127:0] phy_ecc_code;
 
   rv10k_hbm3e_36gb_ctrl_ecc u_hbm3e_ctrl (
     .clk_hbm_2300m           (refclk_100m_p),

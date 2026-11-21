@@ -184,8 +184,11 @@ module tb_xs100_compute_mem_integration;
 
     // Populate Line 14 (0x700) on Node 0 for Suite 10 (SEC / DED ECC tests) and clear DMA target lines 16 & 8
     dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[14] = {32{32'h55AA_1234}};
+    dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.ecc_valid_q[14] = 1'b0;
     dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[16] = '0;
+    dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.ecc_valid_q[16] = 1'b0;
     dut.gen_riscv_node_pcb[1].u_node_pcb.u_hbm3e_ctrl.mem_array[8]  = '0;
+    dut.gen_riscv_node_pcb[1].u_node_pcb.u_hbm3e_ctrl.ecc_valid_q[8] = 1'b0;
 
     // =========================================================================
     // Suite 1: Reset State & Post-Reset 100GbE PCS/FEC Lock + PCIe6 LTSSM L0
@@ -239,6 +242,7 @@ module tb_xs100_compute_mem_integration;
     // =========================================================================
     // (Populated here, not at start: line 12 is also CU 2's C output line for Suite 2.)
     // Populate Line 12 (0x600) on Node 0 with 16 distinct 64-bit doublewords for Suite 3 (sub-line scalar LD)
+    dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.ecc_valid_q[12] = 1'b0; // backdoor write: drop the stale stored ECC for this line
     for (int w = 0; w < 16; w++) begin
       dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[12][w*64 +: 64] = 64'h1111_0000_0000_0000 + 64'(w * 100 + 7);
     end
@@ -299,6 +303,8 @@ module tb_xs100_compute_mem_integration;
     // (Moved here from the start of the test: lines 5 and 7 are also CU 3's A operand and CU 1's B operand
     //  for Suite 2, so populating the remote-test patterns up front corrupted CU 3's result.)
     // Populate Line 5 (0x280) on Node 0 (Local) and Node 1 (Remote: 40'h19_0000_0280) with distinct 1024b patterns for Suites 8 & 9
+    dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.ecc_valid_q[5] = 1'b0; // backdoor writes: drop stale stored ECC
+    dut.gen_riscv_node_pcb[1].u_node_pcb.u_hbm3e_ctrl.ecc_valid_q[5] = 1'b0;
     for (int w = 0; w < 16; w++) begin
       dut.gen_riscv_node_pcb[0].u_node_pcb.u_hbm3e_ctrl.mem_array[5][w*64 +: 64]       = 64'hAAAA_0000_0000_0000 + 64'(w);
       dut.gen_riscv_node_pcb[1].u_node_pcb.u_hbm3e_ctrl.mem_array[5][w*64 +: 64] = 64'hBBBB_9999_0000_0000 + 64'(w);
