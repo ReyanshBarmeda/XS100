@@ -1,0 +1,50 @@
+name: XS100 KiCad DRC
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "xs100-*"
+    paths:
+      - "pcb_cad/**"
+      - ".github/workflows/xs100-kicad-drc.yml"
+
+jobs:
+  drc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install KiCad (distro package, provides kicad-cli)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y kicad
+          kicad-cli version
+
+      - name: "Run DRC on every board (informational, does not gate yet)"
+        run: |
+          mkdir -p drc_reports
+          for f in pcb_cad/boards/*.kicad_pcb pcb_cad/rv10k_riscv_node.kicad_pcb; do
+            n=$(basename "$f" .kicad_pcb)
+            echo "### $f"
+            kicad-cli pcb drc --format json --severity-all --all-track-errors \
+              --output "drc_reports/$n.json" "$f" || echo "[kicad-cli rc=$?] (see report / parse errors above)"
+            python3 sim_reports/kicad_drc_summary.py "drc_reports/$n.json"
+          done
+
+      - name: "DRC on the new 800GbE board (zones refilled, detailed items)"
+        run: |
+          mkdir -p drc_reports
+          cp pcb_cad/xs100_eth800g/xs100_eth800g.kicad_pro drc_reports/
+          python3 sim_reports/kicad_refill.py pcb_cad/xs100_eth800g/xs100_eth800g.kicad_pcb drc_reports/xs100_eth800g.kicad_pcb || echo "[refill failed rc=$?]"
+          kicad-cli pcb drc --format json --severity-all --all-track-errors \
+            --output drc_reports/xs100_eth800g.json drc_reports/xs100_eth800g.kicad_pcb || echo "[kicad-cli rc=$?]"
+          python3 sim_reports/kicad_drc_summary.py drc_reports/xs100_eth800g.json 5 --fail-on-error
+
+      - name: Upload DRC reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kicad-drc-reports
+          path: drc_reports/
