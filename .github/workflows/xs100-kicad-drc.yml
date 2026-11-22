@@ -30,22 +30,15 @@ jobs:
             echo "### $f"
             kicad-cli pcb drc --format json --severity-all --all-track-errors \
               --output "drc_reports/$n.json" "$f" || echo "[kicad-cli rc=$?] (see report / parse errors above)"
-            python3 - "$n" <<'PY'
-          import json, sys, collections
-          n = sys.argv[1]
-          try:
-              d = json.load(open(f"drc_reports/{n}.json"))
-          except Exception as e:
-              print(f"  no report ({e})"); sys.exit(0)
-          c = collections.Counter()
-          for key in ("violations", "unconnected_items", "schematic_parity"):
-              for v in d.get(key, []):
-                  c[(key, v.get("type"), v.get("severity"))] += 1
-          print(f"  {n}: " + ("clean" if not c else ""))
-          for (k, t, s), cnt in c.most_common(12):
-              print(f"    {cnt:5d} x {k}/{t} [{s}]")
-          PY
+            python3 sim_reports/kicad_drc_summary.py "drc_reports/$n.json"
           done
+
+      - name: "DRC on the new 800GbE board (zones refilled, detailed items)"
+        run: |
+          mkdir -p drc_reports
+          kicad-cli pcb drc --format json --severity-all --all-track-errors --refill-zones \
+            --output drc_reports/xs100_eth800g.json pcb_cad/xs100_eth800g/xs100_eth800g.kicad_pcb || echo "[kicad-cli rc=$?]"
+          python3 sim_reports/kicad_drc_summary.py drc_reports/xs100_eth800g.json 25
 
       - name: Upload DRC reports
         if: always()
