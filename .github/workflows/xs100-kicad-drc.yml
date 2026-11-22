@@ -40,7 +40,7 @@ jobs:
           python3 sim_reports/kicad_refill.py pcb_cad/xs100_eth800g/xs100_eth800g.kicad_pcb drc_reports/xs100_eth800g.kicad_pcb || echo "[refill failed rc=$?]"
           kicad-cli pcb drc --format json --severity-all --all-track-errors \
             --output drc_reports/xs100_eth800g.json drc_reports/xs100_eth800g.kicad_pcb || echo "[kicad-cli rc=$?]"
-          python3 sim_reports/kicad_drc_summary.py drc_reports/xs100_eth800g.json 25
+          python3 sim_reports/kicad_drc_summary.py drc_reports/xs100_eth800g.json 5 --fail-on-error
 
       - name: Upload DRC reports
         if: always()
