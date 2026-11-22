@@ -31,11 +31,13 @@ module rv10k_10board_cluster_top #(
   input  logic                    node0_use_sep_eth_clk_i  = 1'b0,
   input  logic [255:0]            node0_qsfp28_rx_data_i   = 256'd0,
   input  logic [31:0]             node0_qsfp28_rx_keep_i   = 32'hFFFF_FFFF,
+  input  logic [31:0]             node0_qsfp28_rx_fcs_i    = 32'd0,
   input  logic                    node0_qsfp28_rx_valid_i  = 1'b0,
   input  logic                    node0_qsfp28_rx_last_i   = 1'b0,
   output logic                    node0_qsfp28_rx_ready_o,
   output logic [255:0]            node0_qsfp28_tx_data_o,
   output logic [31:0]             node0_qsfp28_tx_keep_o,
+  output logic [31:0]             node0_qsfp28_tx_fcs_o,
   output logic                    node0_qsfp28_tx_valid_o,
   output logic                    node0_qsfp28_tx_last_o,
   input  logic                    node0_qsfp28_tx_ready_i  = 1'b1,
@@ -203,6 +205,7 @@ module rv10k_10board_cluster_top #(
   logic         node_qsfp28_rx_ready [0:NUM_BOARDS-1];
   logic [255:0] node_qsfp28_tx_data  [0:NUM_BOARDS-1];
   logic [31:0]  node_qsfp28_tx_keep  [0:NUM_BOARDS-1];
+  logic [31:0]  node_qsfp28_tx_fcs   [0:NUM_BOARDS-1];
   logic         node_qsfp28_tx_valid [0:NUM_BOARDS-1];
   logic         node_qsfp28_tx_last  [0:NUM_BOARDS-1];
   logic         node_all_done        [0:NUM_BOARDS-1];
@@ -211,6 +214,7 @@ module rv10k_10board_cluster_top #(
   assign node0_qsfp28_rx_ready_o = node_qsfp28_rx_ready[0];
   assign node0_qsfp28_tx_data_o  = node_qsfp28_tx_data[0];
   assign node0_qsfp28_tx_keep_o  = node_qsfp28_tx_keep[0];
+  assign node0_qsfp28_tx_fcs_o   = node_qsfp28_tx_fcs[0];
   assign node0_qsfp28_tx_valid_o = node_qsfp28_tx_valid[0];
   assign node0_qsfp28_tx_last_o  = node_qsfp28_tx_last[0];
   assign node0_all_done_o        = node_all_done[0];
@@ -247,11 +251,13 @@ module rv10k_10board_cluster_top #(
         .use_sep_eth_clk_i       ((b == 0) ? node0_use_sep_eth_clk_i  : 1'b0),
         .qsfp28_rx_data_i        ((b == 0) ? node0_qsfp28_rx_data_i   : 256'd0),
         .qsfp28_rx_keep_i        ((b == 0) ? node0_qsfp28_rx_keep_i   : 32'hFFFF_FFFF),
+        .qsfp28_rx_fcs_i         ((b == 0) ? node0_qsfp28_rx_fcs_i    : 32'd0),
         .qsfp28_rx_valid_i       ((b == 0) ? node0_qsfp28_rx_valid_i  : 1'b0),
         .qsfp28_rx_last_i        ((b == 0) ? node0_qsfp28_rx_last_i   : 1'b0),
         .qsfp28_rx_ready_o       (node_qsfp28_rx_ready[b]),
         .qsfp28_tx_data_o        (node_qsfp28_tx_data[b]),
         .qsfp28_tx_keep_o        (node_qsfp28_tx_keep[b]),
+        .qsfp28_tx_fcs_o         (node_qsfp28_tx_fcs[b]),
         .qsfp28_tx_valid_o       (node_qsfp28_tx_valid[b]),
         .qsfp28_tx_last_o        (node_qsfp28_tx_last[b]),
         .qsfp28_tx_ready_i       ((b == 0) ? node0_qsfp28_tx_ready_i  : 1'b1),
