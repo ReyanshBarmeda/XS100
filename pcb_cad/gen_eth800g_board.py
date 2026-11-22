@@ -224,6 +224,12 @@ pro = {"board": {"design_settings": {"rules": {
         "min_track_width": 0.09, "min_via_annular_width": 0.075, "min_via_diameter": 0.3,
         "min_through_hole_diameter": 0.15, "min_microvia_diameter": 0.2, "min_microvia_drill": 0.1,
         "min_text_height": 0.8, "min_text_thickness": 0.08, "min_silk_clearance": 0.0}}},
+       "net_settings": {"classes": [{"name": "Default", "clearance": 0.09, "track_width": 0.09, "via_diameter": 0.3,
+                                      "via_drill": 0.15, "diff_pair_width": 0.09, "diff_pair_gap": 0.1,
+                                      "diff_pair_via_gap": 0.25, "microvia_diameter": 0.2, "microvia_drill": 0.1,
+                                      "wire_width": 6, "bus_width": 12, "line_style": 0, "pcb_color": "rgba(0, 0, 0, 0.000)",
+                                      "schematic_color": "rgba(0, 0, 0, 0.000)"}],
+                         "meta": {"version": 3}, "net_colors": None, "netclass_assignments": None, "netclass_patterns": []},
        "meta": {"filename": "xs100_eth800g.kicad_pro", "version": 1}}
 with open(os.path.join(OUT_DIR, "xs100_eth800g.kicad_pro"), "w") as f:
     json.dump(pro, f, indent=2)
