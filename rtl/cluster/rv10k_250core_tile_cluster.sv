@@ -62,6 +62,9 @@ module rv10k_250core_tile_cluster #(
   logic [ACTIVE_CORES-1:0] core_rsp_valid;
   logic [ACTIVE_CORES-1:0] core_rsp_err;
   logic [ACTIVE_CORES-1:0] core_snoop_ack;
+  wire                     store_stall;
+  wire [ADDR_WIDTH-1:0]    snoop_bus_addr;
+  wire [ACTIVE_CORES-1:0]  core_snoop_valid;
   logic [ACTIVE_CORES-1:0] core_done;
   logic [ACTIVE_CORES-1:0] core_barrier;
   logic [ACTIVE_CORES-1:0] core_exc;
@@ -210,9 +213,6 @@ module rv10k_250core_tile_cluster #(
   endgenerate
 
   // Peer-L1 invalidation on stores (write-through L1s): see rv10k_peer_store_snoop.
-  wire                  store_stall;
-  wire [ADDR_WIDTH-1:0] snoop_bus_addr;
-  wire [ACTIVE_CORES-1:0] core_snoop_valid;
   wire store_req   = grant_found && core_req_we[grant_idx];
   rv10k_peer_store_snoop #(.N(ACTIVE_CORES), .ADDR_WIDTH(ADDR_WIDTH)) u_peer_snoop (
     .ext_snoop_addr  (snoop_addr),

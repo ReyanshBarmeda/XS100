@@ -56,8 +56,9 @@ module tb_xs100_peer_store_snoop;
   int err = 0;
   task automatic do_read(input int c, input logic [39:0] a, output logic [1023:0] d);
     begin
+      @(posedge clk); #0.3;
       ca[c] = a; cw[c] = 0; cv[c] = 1;
-      @(posedge clk); #0.1 cv[c] = 0;
+      @(posedge clk); #0.3 cv[c] = 0;
       while (!crv[c]) @(posedge clk);
       d = crd[c];
       repeat (2) @(posedge clk);
@@ -65,8 +66,9 @@ module tb_xs100_peer_store_snoop;
   endtask
   task automatic do_write(input int c, input logic [39:0] a, input logic [1023:0] d);
     begin
+      @(posedge clk); #0.3;
       ca[c] = a; cw[c] = 1; cwd[c] = d; cv[c] = 1;
-      @(posedge clk); #0.1 cv[c] = 0; cw[c] = 0;
+      @(posedge clk); #0.3 cv[c] = 0; cw[c] = 0;
       while (!csd[c]) @(posedge clk);
       repeat (2) @(posedge clk);
     end
