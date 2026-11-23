@@ -181,6 +181,7 @@ TARGETS = [
     "tb_xs100_compute_mem_integration",
     "tb_x10000_phase2_core",
     "tb_xs100_core_issue_rate",
+    "tb_xs100_peer_store_snoop",
     "tb_x10000_single_cu",
     "tb_x10000_single_cu_corrected",
     "tb_x10000_phase3_cluster_2_4",
@@ -232,8 +233,8 @@ makefile_path = Path("Makefile")
 if makefile_path.exists():
     mk_txt = makefile_path.read_text()
     iv_lines = [line.strip() for line in mk_txt.splitlines() if line.strip().startswith("iverilog -g2012")]
-    if len(iv_lines) != 18:
-        errors.append(f"Makefile: expected 18 iverilog commands in iverilog-sim, found {len(iv_lines)}")
+    if len(iv_lines) != 19:
+        errors.append(f"Makefile: expected 19 iverilog commands in iverilog-sim, found {len(iv_lines)}")
     for line in iv_lines:
         m_iv = re.search(r"-s\s+(\w+)\s+(?:-P\S+\s+)*-o\s+(sim_reports/\w+\.vvp)\s+.*?&&\s+vvp\s+(\S+)", line)
         if not m_iv:

@@ -34,6 +34,7 @@ SV_CORE_SRCS := $(SV_PKG_SRCS) \
 	rtl/core/rv10k_riscv_rvv_core.sv
 SV_MEM_SRCS := rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv
 SV_CLUSTER_SRCS := $(SV_CORE_SRCS) \
+	rtl/cluster/rv10k_peer_store_snoop.sv \
 	rtl/cluster/rv10k_250core_tile_cluster.sv
 SV_ETH100G_SRCS := $(SV_PKG_SRCS) \
 	rtl/interconnect/rv10k_eth100g_mac_pcs_dma.sv
@@ -97,6 +98,7 @@ iverilog-sim:
 	iverilog -g2012 -s tb_xs100_compute_mem_integration -o sim_reports/tb_xs100_compute_mem_integration.vvp $(SV_TOP_10BOARD_SRCS) rtl/tb/tb_xs100_compute_mem_integration.sv && vvp sim_reports/tb_xs100_compute_mem_integration.vvp
 	iverilog -g2012 -s tb_x10000_phase2_core -o sim_reports/tb_x10000_phase2_core.vvp $(SV_CORE_SRCS) $(SV_MEM_SRCS) rtl/tb/tb_x10000_phase2_core.sv && vvp sim_reports/tb_x10000_phase2_core.vvp
 	iverilog -g2012 -s tb_xs100_core_issue_rate -o sim_reports/tb_xs100_core_issue_rate.vvp $(SV_CORE_SRCS) $(SV_MEM_SRCS) rtl/tb/tb_xs100_core_issue_rate.sv && vvp sim_reports/tb_xs100_core_issue_rate.vvp
+	iverilog -g2012 -s tb_xs100_peer_store_snoop -o sim_reports/tb_xs100_peer_store_snoop.vvp rtl/core/rv10k_l1_mesi_cache.sv rtl/cluster/rv10k_peer_store_snoop.sv rtl/tb/tb_xs100_peer_store_snoop.sv && vvp sim_reports/tb_xs100_peer_store_snoop.vvp
 	iverilog -g2012 -s tb_x10000_single_cu -o sim_reports/tb_x10000_single_cu.vvp $(SV_CORE_SRCS) $(SV_MEM_SRCS) rtl/tb/tb_x10000_single_cu.sv && vvp sim_reports/tb_x10000_single_cu.vvp
 	iverilog -g2012 -s tb_x10000_single_cu_corrected -o sim_reports/tb_x10000_single_cu_corrected.vvp $(SV_CORE_SRCS) $(SV_MEM_SRCS) rtl/tb/tb_x10000_single_cu_corrected.sv && vvp sim_reports/tb_x10000_single_cu_corrected.vvp
 	iverilog -g2012 -s tb_x10000_phase3_cluster_2_4 -o sim_reports/tb_x10000_phase3_cluster_2_4.vvp $(SV_CLUSTER_SRCS) rtl/interconnect/rv10k_cxl3_hdm_directory.sv $(SV_MEM_SRCS) rtl/tb/tb_x10000_phase3_cluster_2_4.sv && vvp sim_reports/tb_x10000_phase3_cluster_2_4.vvp
