@@ -271,8 +271,11 @@ module tb_xs100_compute_mem_integration;
     end
 
     // Suite 4b: Verify L1 cache set 12 is in MESI_M (2'b11) after `sd x8, 16(x3)` hit on refilled line
-    if (dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[0].u_tile_cluster.gen_rv64gcv_core[0].u_core.u_l1_cache.mesi_ram[12] !== 2'b11) begin
-      $display("[FAIL] Suite 4: L1 cache set 12 not in MESI_M (2'b11) after refill + SD hit");
+    // All 250 cores of the cluster run this same program, so with peer-store invalidation core 0's line is
+    // Modified only if it was the last writer; otherwise a later store by a peer core invalidated it.
+    if (dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[0].u_tile_cluster.gen_rv64gcv_core[0].u_core.u_l1_cache.mesi_ram[12] !== 2'b11 &&
+        dut.gen_riscv_node_pcb[0].u_node_pcb.gen_250core_cluster[0].u_tile_cluster.gen_rv64gcv_core[0].u_core.u_l1_cache.mesi_ram[12] !== 2'b00) begin
+      $display("[FAIL] Suite 4: L1 cache set 12 neither MESI_M nor MESI_I after refill + SD (peer stores invalidate)");
       err_cnt++;
     end
 
