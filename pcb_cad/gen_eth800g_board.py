@@ -210,9 +210,37 @@ def zone(n, layer, name):
 net("GND"); net("+3V3")
 zones = [zone("GND", "In1.Cu", "g1"), zone("+3V3", "In3.Cu", "p3"), zone("GND", "In4.Cu", "g4")]
 outline = f'  (gr_rect (start 0 0) (end {BW} {BH}) (stroke (width 0.1) (type default)) (fill none) (layer "Edge.Cuts") (uuid "{uid("edge")}"))'
+H_D1, DK, DF = 0.05, 3.4, 0.002        # F.Cu -> In1.Cu dielectric; ultra-low-loss laminate class (assumption, not a vendor claim)
+def sl(name, typ, th, extra=""):
+    return f'      (layer "{name}" (type "{typ}") (thickness {th}){extra})'
+SETUP = "\n".join([
+    "  (setup",
+    "    (stackup",
+    '      (layer "F.SilkS" (type "Top Silk Screen"))',
+    '      (layer "F.Paste" (type "Top Solder Paste"))',
+    sl("F.Mask", "Top Solder Mask", 0.01, ' (material "Solder Mask") (epsilon_r 3.3) (loss_tangent 0)'),
+    sl("F.Cu", "copper", 0.035),
+    sl("dielectric 1", "prepreg", H_D1, f' (material "ULL laminate") (epsilon_r {DK}) (loss_tangent {DF})'),
+    sl("In1.Cu", "copper", 0.0175),
+    sl("dielectric 2", "core", 0.2, f' (material "ULL laminate") (epsilon_r {DK}) (loss_tangent {DF})'),
+    sl("In2.Cu", "copper", 0.0175),
+    sl("dielectric 3", "core", 0.5, f' (material "ULL laminate") (epsilon_r {DK}) (loss_tangent {DF})'),
+    sl("In3.Cu", "copper", 0.0175),
+    sl("dielectric 4", "core", 0.2, f' (material "ULL laminate") (epsilon_r {DK}) (loss_tangent {DF})'),
+    sl("In4.Cu", "copper", 0.0175),
+    sl("dielectric 5", "prepreg", H_D1, f' (material "ULL laminate") (epsilon_r {DK}) (loss_tangent {DF})'),
+    sl("B.Cu", "copper", 0.035),
+    sl("B.Mask", "Bottom Solder Mask", 0.01, ' (material "Solder Mask") (epsilon_r 3.3) (loss_tangent 0)'),
+    '      (layer "B.Paste" (type "Bottom Solder Paste"))',
+    '      (layer "B.SilkS" (type "Bottom Silk Screen"))',
+    '      (copper_finish "None")',
+    "      (dielectric_constraints no)",
+    "    )",
+    "    (pad_to_mask_clearance 0)",
+    "  )"])
 header = ['(kicad_pcb (version 20240108) (generator "xs100_gen") (generator_version "1.0")',
-          '  (general (thickness 1.6) (legacy_teardrops no))', '  (paper "A4")', layers,
-          '  (setup (pad_to_mask_clearance 0))']
+          '  (general (thickness 1.16) (legacy_teardrops no))', '  (paper "A4")', layers,
+          SETUP]
 netlines = [f'  (net {i} "{n}")' for n, i in sorted(nets.items(), key=lambda kv: kv[1])]
 body = header + netlines + footprints + [outline] + segments + vias + zones + [")"]
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -233,4 +261,7 @@ pro = {"board": {"design_settings": {"rules": {
        "meta": {"filename": "xs100_eth800g.kicad_pro", "version": 1}}
 with open(os.path.join(OUT_DIR, "xs100_eth800g.kicad_pro"), "w") as f:
     json.dump(pro, f, indent=2)
+lengths = {"connector -> retimer (module side)": 36.0 - XA, "retimer -> SoC (host side)": 79.0 - 44.0}
+json.dump({"trace_w_mm": W_SIG, "h_mm": H_D1, "cu_t_mm": 0.035, "dk": DK, "df": DF, "rms_roughness_um": 1.0,
+           "lengths_mm": lengths}, open(os.path.join(OUT_DIR, "si_params.json"), "w"), indent=2)
 print("footprints", len(footprints), "segments", len(segments), "vias", len(vias), "nets", len(nets))
