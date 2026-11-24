@@ -6,9 +6,15 @@ EVERY component footprint here is a PLACEHOLDER (pad names/numbers are not taken
 datasheet, no real part numbers are chosen). Run kicad-cli DRC (see .github/workflows/xs100-kicad-drc.yml);
 signal integrity, impedance, stackup and the real pinouts are NOT verified.
 """
-import json, uuid, os
+import json, uuid, os, sys
 
-OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "xs100_eth800g")
+# Usage: gen_eth800g_board.py            -> pcb_cad/xs100_eth800g/xs100_eth800g.*   (reference board)
+#        gen_eth800g_board.py --node N   -> pcb_cad/xs100_node_boards/node_NN/xs100_node_NN.*  (N = 1..10)
+NODE = int(sys.argv[sys.argv.index("--node") + 1]) if "--node" in sys.argv else 0
+BOARD_NAME = f"xs100_node_{NODE:02d}" if NODE else "xs100_eth800g"
+
+_ROOT = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR = os.path.join(_ROOT, "xs100_node_boards", f"node_{NODE:02d}") if NODE else os.path.join(_ROOT, "xs100_eth800g")
 BW, BH = 120.0, 60.0
 P = 0.8                                 # connector / retimer lane pitch (mm)
 W_SIG = 0.09
@@ -18,7 +24,7 @@ def net(n):
         nets[n] = len(nets)
     return nets[n]
 def uid(s):
-    return str(uuid.uuid5(uuid.NAMESPACE_URL, "xs100-eth800g/" + s))
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, BOARD_NAME + "/" + s))
 
 segments, vias, footprints = [], [], []
 
@@ -209,6 +215,8 @@ def zone(n, layer, name):
             f'    (polygon (pts (xy 0.5 0.5) (xy {BW-0.5} 0.5) (xy {BW-0.5} {BH-0.5}) (xy 0.5 {BH-0.5}))))')
 net("GND"); net("+3V3")
 zones = [zone("GND", "In1.Cu", "g1"), zone("+3V3", "In3.Cu", "p3"), zone("GND", "In4.Cu", "g4")]
+label = (f'  (gr_text "XS100 NODE {NODE:02d} 800GbE" (at 62 6) (layer "F.SilkS") (uuid "{uid("label")}") (effects (font (size 1.2 1.2) (thickness 0.15))))'
+         if NODE else "")
 outline = f'  (gr_rect (start 0 0) (end {BW} {BH}) (stroke (width 0.1) (type default)) (fill none) (layer "Edge.Cuts") (uuid "{uid("edge")}"))'
 H_D1, DK, DF = 0.05, 3.4, 0.002        # F.Cu -> In1.Cu dielectric; ultra-low-loss laminate class (assumption, not a vendor claim)
 def sl(name, typ, th, extra=""):
@@ -242,9 +250,9 @@ header = ['(kicad_pcb (version 20240108) (generator "xs100_gen") (generator_vers
           '  (general (thickness 1.16) (legacy_teardrops no))', '  (paper "A4")', layers,
           SETUP]
 netlines = [f'  (net {i} "{n}")' for n, i in sorted(nets.items(), key=lambda kv: kv[1])]
-body = header + netlines + footprints + [outline] + segments + vias + zones + [")"]
+body = header + netlines + footprints + [outline] + ([label] if label else []) + segments + vias + zones + [")"]
 os.makedirs(OUT_DIR, exist_ok=True)
-with open(os.path.join(OUT_DIR, "xs100_eth800g.kicad_pcb"), "w") as f:
+with open(os.path.join(OUT_DIR, BOARD_NAME + ".kicad_pcb"), "w") as f:
     f.write("\n".join(body) + "\n")
 
 pro = {"board": {"design_settings": {"rules": {
@@ -258,8 +266,8 @@ pro = {"board": {"design_settings": {"rules": {
                                       "wire_width": 6, "bus_width": 12, "line_style": 0, "pcb_color": "rgba(0, 0, 0, 0.000)",
                                       "schematic_color": "rgba(0, 0, 0, 0.000)"}],
                          "meta": {"version": 3}, "net_colors": None, "netclass_assignments": None, "netclass_patterns": []},
-       "meta": {"filename": "xs100_eth800g.kicad_pro", "version": 1}}
-with open(os.path.join(OUT_DIR, "xs100_eth800g.kicad_pro"), "w") as f:
+       "meta": {"filename": BOARD_NAME + ".kicad_pro", "version": 1}}
+with open(os.path.join(OUT_DIR, BOARD_NAME + ".kicad_pro"), "w") as f:
     json.dump(pro, f, indent=2)
 lengths = {"connector -> retimer (module side)": 36.0 - XA, "retimer -> SoC (host side)": 79.0 - 44.0}
 json.dump({"trace_w_mm": W_SIG, "h_mm": H_D1, "cu_t_mm": 0.035, "dk": DK, "df": DF, "rms_roughness_um": 1.0,

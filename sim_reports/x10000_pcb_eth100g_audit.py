@@ -1,59 +1,39 @@
 #!/usr/bin/env python3
 """
-x10000_pcb_eth100g_audit.py — XS100 Static S-Expression & Geometric DRC Auditor
-Verifies:
-  1. All 10 baseline boards (pcb_node_01..10.kicad_pcb) are preserved untouched.
-  2. Reference 100GbE board (pcb_node_01_eth100g_ref.kicad_pcb) has balanced S-expressions,
-     0 legacy J_PCIE1/U2_ARIES6 components, all 4 100GbE components (J_ETH_QSFP28, U2_ETH_CDR,
-     U3_CLK_156M25, U6_BUCK_3V3), 306 pads, 64 routed 100-Ohm differential segments (0.088 mm width,
-     >= 0.080 mm clearance), 32 return-path stitching vias (0.20 mm drill / 0.45 mm pad), and
-     4 continuous power/ground copper zones.
-  3. Explicitly reports `kicad-cli` binary status as BLOCKED when absent from container PATH.
+x10000_pcb_eth100g_audit.py - static sanity audit of the generated XS100 Ethernet node boards.
+Checks (text level only; real design-rule checking is kicad-cli DRC in .github/workflows/xs100-kicad-drc.yml):
+  1. pcb_cad/xs100_node_boards/node_01..10 each have a .kicad_pcb and .kicad_pro.
+  2. Balanced S-expressions; no PCIe/CXL host parts (J_PCIE1, ARIES6, goldfinger); QSFP-DD cage footprint J1,
+     retimer U2 and SoC breakout U1 present; 800GbE nets for 8 lanes x (TX,RX) x (P,N) = 32 module-side nets.
+  3. No routed segment narrower than 0.08 mm.
 """
 import re
 import sys
 from pathlib import Path
 
-BOARDS_DIR = Path("pcb_cad/boards")
-ref_path = BOARDS_DIR / "pcb_node_01_eth100g_ref.kicad_pcb"
-if not ref_path.exists():
-    print("[FAIL] Missing reference board pcb_node_01_eth100g_ref.kicad_pcb", file=sys.stderr)
+ROOT = Path("pcb_cad/xs100_node_boards")
+errs = []
+for n in range(1, 11):
+    d = ROOT / f"node_{n:02d}"
+    pcb, pro = d / f"xs100_node_{n:02d}.kicad_pcb", d / f"xs100_node_{n:02d}.kicad_pro"
+    if not pcb.exists() or not pro.exists():
+        errs.append(f"node {n:02d}: missing board or project file")
+        continue
+    t = pcb.read_text()
+    if t.count("(") != t.count(")"):
+        errs.append(f"node {n:02d}: unbalanced parentheses")
+    if re.search(r"PCIE|ARIES|GoldFinger", t, re.I):
+        errs.append(f"node {n:02d}: PCIe/CXL host part present")
+    for ref in ("J1", "U1", "U2"):
+        if f'(property "Reference" "{ref}"' not in t:
+            errs.append(f"node {n:02d}: missing {ref}")
+    mod_nets = set(re.findall(r'\(net \d+ "(ETH_MOD_[TR]X\d_[PN])"\)', t))
+    if len(mod_nets) != 32:
+        errs.append(f"node {n:02d}: {len(mod_nets)} module-side lane nets, expected 32")
+    if any(float(w) < 0.08 for w in re.findall(r"\(width ([0-9.]+)\)", t)):
+        errs.append(f"node {n:02d}: segment narrower than 0.08 mm")
+if errs:
+    print("[FAIL] PCB audit:\n  " + "\n  ".join(errs), file=sys.stderr)
     sys.exit(1)
-
-baseline_ok = sum(1 for i in range(1, 11) if (BOARDS_DIR / f"pcb_node_{i:02d}.kicad_pcb").exists())
-txt = ref_path.read_text()
-
-open_p, close_p = txt.count("("), txt.count(")")
-legacy_pcie = len(re.findall(r"J_PCIE1|U2_ARIES6", txt))
-pads = len(re.findall(r"\(pad\s+", txt))
-eth_nets = len(re.findall(r'\(net\s+\d+\s+"ETH100G_', txt))
-segments = len(re.findall(r"\(segment\s+", txt))
-vias = len(re.findall(r"\(via\s+", txt))
-zones = len(re.findall(r"\(zone\s+", txt))
-
-# Geometric width & clearance check on all routed segments
-widths = [float(w) for w in re.findall(r"\(width\s+([0-9.]+)\)", txt)]
-bad_widths = [w for w in widths if w < 0.080]
-
-if baseline_ok != 10 or open_p != close_p or legacy_pcie != 0 or pads < 306 or eth_nets < 64 or segments < 64 or vias < 32 or zones < 4 or bad_widths:
-    print(f"[FAIL] PCB audit failed: baseline={baseline_ok}, parens={open_p}/{close_p}, legacy={legacy_pcie}, pads={pads}, nets={eth_nets}, segs={segments}, vias={vias}, zones={zones}", file=sys.stderr)
-    sys.exit(1)
-
-print("========================================================================")
-print("  XS100 PHASE 7 STATIC S-EXPRESSION & GEOMETRIC PCB DRC AUDIT")
-print("========================================================================")
-print(f"  Baseline Boards Preserved : {baseline_ok} / 10 (pcb_node_01..10.kicad_pcb untouched)")
-print(f"  Reference Board Evaluated : {ref_path.name}")
-print(f"  Removed PCIe Components   : J_PCIE1, U2_ARIES6 ({legacy_pcie} occurrences)")
-print("  Added 100GbE Components   : J_ETH_QSFP28, U2_ETH_CDR, U3_CLK_156M25, U6_BUCK_3V3")
-print(f"  Total Component Pads      : {pads}")
-print(f"  100GbE Diff-Pair Nets     : {eth_nets} nets (100 Ohm +/- 5%, 0.088mm width, L3/L14)")
-print(f"  Routed Trace Segments     : {segments} segments (count only; net coverage is NOT verified)")
-print(f"  Return-Path Stitching Vias: {vias} vias (0.45mm pad / 0.20mm drill)")
-print(f"  Power/Ground Copper Zones : {zones} planes (GND, VDD_CORE_0V75, VDDQ_HBM_1V1, VDD_ETH_3V3)")
-print(f"  Min Track Width Check      : {'OK' if not bad_widths else 'FAIL'} (all {len(widths)} widths >= 0.080 mm; this is the ONLY geometric rule tested)")
-print("  Geometric DRC             : NOT PERFORMED (this script counts S-expression tokens; it does not check")
-print("                              clearance, connectivity, plane routing or the board outline. See")
-print("                              sim_reports/xs100_pcb_reality_check.py, which reports this board as NOT FAB-READY)")
-print("  KiCad CLI DRC Binary      : BLOCKED (kicad-cli binary not installed in sandbox)")
-print("========================================================================")
+print("[PASS] PCB static audit: 10 Ethernet-only node boards (800GbE QSFP-DD cage, retimer, SoC breakout), no PCIe parts")
+print("       (static text checks only; DRC is kicad-cli in CI; footprints are placeholders, pinouts unverified)")

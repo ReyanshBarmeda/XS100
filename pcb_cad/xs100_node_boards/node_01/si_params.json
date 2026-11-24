@@ -1,0 +1,12 @@
+{
+  "trace_w_mm": 0.09,
+  "h_mm": 0.05,
+  "cu_t_mm": 0.035,
+  "dk": 3.4,
+  "df": 0.002,
+  "rms_roughness_um": 1.0,
+  "lengths_mm": {
+    "connector -> retimer (module side)": 30.0,
+    "retimer -> SoC (host side)": 35.0
+  }
+}

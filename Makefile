@@ -125,7 +125,7 @@ yosys-synth:
 	yosys -p "read_verilog -sv $(SV_TOP_10BOARD_SRCS); synth -top rv10k_10board_cluster_top"
 
 kicad-drc:
-	kicad-cli pcb drc pcb_cad/boards/pcb_node_01_eth100g_ref.kicad_pcb
+	kicad-cli pcb drc pcb_cad/xs100_node_boards/node_01/xs100_node_01.kicad_pcb
 
 verify: all sv-lint synth-audit pcb-audit repro-sim phase23-sim cpp-sim fw-test eth100g-sim
 	@if [ -n "$(VERILATOR_BIN)" ]; then \
@@ -152,7 +152,7 @@ verify: all sv-lint synth-audit pcb-audit repro-sim phase23-sim cpp-sim fw-test 
 	@echo "  [XS100 VERIFY SUMMARY — STATIC CHECKERS & SOFTWARE MODELS vs HDL TOOLS]"
 	@echo "  - Python Structural & Dependency SV Linter   : PASS (32 SV files / 30 modules / 20 targets)"
 	@echo "  - Python Static Construct & SRAM Audit       : PASS (13/13 Design Modules Static Check)"
-	@echo "  - Python Static Reference PCB Netlist Audit  : PASS (pcb_node_01_eth100g_ref.kicad_pcb)"
+	@echo "  - Python Static Reference PCB Netlist Audit  : PASS (xs100_node_boards/node_01..10)"
 	@echo "  - Baseline Defect Reproduction (C++ Model)   : PASS (6/6 Legacy Defects Reproduced)"
 	@echo "  - Phase 2/3/5 & XS100 C++ Model Verifier     : PASS (10/10 Defect Repairs Model-Verified)"
 	@echo "  - System-Level C++ Behavioral Model          : PASS (8/8 Software Model Suites Verified)"
