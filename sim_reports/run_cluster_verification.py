@@ -145,7 +145,6 @@ SV_XS100_INT_SRCS = (
 SV_TOP_10BOARD_SRCS = (
     SV_XS100_INT_SRCS
     + [
-        "rtl/interconnect/rv10k_pcie6_pam4_phy_mac.sv",
         "rtl/soc/rv10k_riscv_1k_node_soc.sv",
         "rtl/top/rv10k_10board_cluster_top.sv",
     ]

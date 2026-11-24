@@ -10,7 +10,7 @@
 //              response-routing glue logic).
 //
 //              13 Verified Integration Suites on the Real DUT Hierarchy:
-//                Suite  1: Reset state & post-reset 100GbE PCS/FEC lock + PCIe6 LTSSM L0
+//                Suite  1: Reset state & post-reset 100GbE PCS/FEC lock
 //                Suite  2: Multi-cluster, multi-core SIMT vector execution (`VLE32.V`, `VADD.VV`, `VSE32.V`)
 //                Suite  3: Sub-line 64-bit scalar load (`LD` at dword offsets 3 & 5) + RAW bypass `ADD`
 //                Suite  4: L1 cache cold miss, refill, 1-cycle read hit, `SD` hit (`MESI_M`) & DMA/CXL snoop invalidation (`MESI_I`)
@@ -43,11 +43,6 @@ module tb_xs100_compute_mem_integration;
     clk_core_n = ~clk_core;
   end
   always #1.280 clk_eth = ~clk_eth; // Asynchronous 390.625 MHz Ethernet clock
-
-  logic [15:0]  host_rx_p [0:NUM_BOARDS-1];
-  logic [15:0]  host_rx_n [0:NUM_BOARDS-1];
-  logic [15:0]  host_tx_p [0:NUM_BOARDS-1];
-  logic [15:0]  host_tx_n [0:NUM_BOARDS-1];
   logic [NUM_BOARDS-1:0] node_thermtrip_n;
 
   // Node 0 100GbE & verification control ports on the real top-level DUT
@@ -78,10 +73,6 @@ module tb_xs100_compute_mem_integration;
     .master_refclk_100m_p    (clk_core),
     .master_refclk_100m_n    (clk_core_n),
     .cluster_perst_n         (perst_n),
-    .host_root_cxl_rx_p      (host_rx_p),
-    .host_root_cxl_rx_n      (host_rx_n),
-    .host_root_cxl_tx_p      (host_tx_p),
-    .host_root_cxl_tx_n      (host_tx_n),
     .node_thermtrip_n        (node_thermtrip_n),
     .node0_eth_clk_i         (clk_eth),
     .node0_use_sep_eth_clk_i (1'b1),
@@ -169,10 +160,6 @@ module tb_xs100_compute_mem_integration;
     logic [47:0] eth_rsp_data;
     bit          t_out;
 
-    for (int b = 0; b < NUM_BOARDS; b++) begin
-      host_rx_p[b] = 16'hA5A5 ^ b[15:0];
-      host_rx_n[b] = ~host_rx_p[b];
-    end
 
     // Pre-populate Node 0 and Node 1 HBM3E backing arrays
     for (int cu = 0; cu < CORES_PER_NODE; cu++) begin
@@ -191,7 +178,7 @@ module tb_xs100_compute_mem_integration;
     dut.gen_riscv_node_pcb[1].u_node_pcb.u_hbm3e_ctrl.ecc_valid_q[8] = 1'b0;
 
     // =========================================================================
-    // Suite 1: Reset State & Post-Reset 100GbE PCS/FEC Lock + PCIe6 LTSSM L0
+    // Suite 1: Reset State & Post-Reset 100GbE PCS/FEC Lock
     // =========================================================================
     perst_n = 1'b0;
     repeat (8) @(posedge clk_core);
@@ -203,7 +190,7 @@ module tb_xs100_compute_mem_integration;
     perst_n = 1'b1;
     repeat (4) @(posedge clk_eth);
     if (node_thermtrip_n !== 2'b11) begin
-      $display("[FAIL] Suite 1: node_thermtrip_n did not assert 2'b11 after PCS lock & PCIe6 LTSSM L0");
+      $display("[FAIL] Suite 1: node_thermtrip_n did not assert 2'b11 after PCS lock");
       err_cnt++;
     end
 
