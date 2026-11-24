@@ -37,13 +37,11 @@ jobs:
             read_verilog -sv rtl/core/rv10k_rvv_1024b_tensor_unit.sv
             hierarchy -top rv10k_bf16_dot2_lane
             synth -top rv10k_bf16_dot2_lane -flatten
+            ltp -noff
             dfflibmap -liberty sky130.lib
-            abc -liberty sky130.lib -D 20000
+            abc -liberty sky130.lib -script +strash;dc2;map;topo;stime,-p
             opt_clean
             tee -o synth_reports/bf16_lane_stat.txt stat -liberty sky130.lib
-            ltp -noff
-            read_liberty -lib sky130.lib
-            tee -o synth_reports/bf16_lane_stime.txt stime -p
           " || true
           python3 sim_reports/xs100_synth_report.py synth_reports/bf16_lane.log synth_reports/bf16_lane_stat.txt bf16_lane
 
