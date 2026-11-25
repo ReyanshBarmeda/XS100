@@ -27,12 +27,14 @@ module rv10k_eth100g_mac_pcs_dma #(
   // 4x25.78125G QSFP28 SerDes Lane Interface (64B/66B PCS aligned 256-bit internal datapath)
   input  logic [255:0]  qsfp28_rx_data_i,
   input  logic [31:0]   qsfp28_rx_keep_i,
+  input  logic [31:0]   qsfp28_rx_fcs_i,   // IEEE 802.3 FCS received with this 32-byte frame (checked against CRC-32 of the frame)
   input  logic          qsfp28_rx_valid_i,
   input  logic          qsfp28_rx_last_i,
   output logic          qsfp28_rx_ready_o,
 
   output logic [255:0]  qsfp28_tx_data_o,
   output logic [31:0]   qsfp28_tx_keep_o,
+  output logic [31:0]   qsfp28_tx_fcs_o,   // IEEE 802.3 FCS of the transmitted 32-byte frame
   output logic          qsfp28_tx_valid_o,
   output logic          qsfp28_tx_last_o,
   input  logic          qsfp28_tx_ready_i,
@@ -214,28 +216,19 @@ module rv10k_eth100g_mac_pcs_dma #(
     end
   end
 
-  // Ethernet FCS CRC-32 (IEEE 802.3 polynomial 0x04C11DB7) step function
-  function automatic logic [31:0] step_crc32(input logic [31:0] crc_in, input logic [63:0] data_word);
+  // IEEE 802.3 FCS: CRC-32, reflected polynomial 0xEDB88320, init 0xFFFFFFFF, final XOR 0xFFFFFFFF,
+  // bytes taken LSB-first (byte 0 = frame_bits[7:0]). Check: CRC-32 of bytes 0x00..0x1F is 0x91267E8A.
+  function automatic logic [31:0] crc32_frame(input logic [255:0] frame_bits);
     logic [31:0] c;
-    c = crc_in;
-    for (int i = 0; i < 64; i++) begin
-      if ((c[31] ^ data_word[i]) == 1'b1)
-        c = (c << 1) ^ 32'h04C1_1DB7;
-      else
-        c = (c << 1);
+    c = 32'hFFFF_FFFF;
+    for (int i = 0; i < 32; i++) begin
+      c = c ^ {24'd0, frame_bits[i*8 +: 8]};
+      for (int k = 0; k < 8; k++) begin
+        if (c[0]) c = (c >> 1) ^ 32'hEDB8_8320;
+        else      c = (c >> 1);
+      end
     end
-    return c;
-  endfunction
-
-  // Compute full 256-bit frame CRC-32 signature using step_crc32
-  function automatic logic [31:0] calc_frame_crc32(input logic [255:0] frame_bits);
-    logic [31:0] crc;
-    crc = 32'hFFFF_FFFF;
-    crc = step_crc32(crc, frame_bits[63:0]);
-    crc = step_crc32(crc, frame_bits[127:64]);
-    crc = step_crc32(crc, frame_bits[191:128]);
-    crc = step_crc32(crc, frame_bits[255:192]);
-    return ~crc;
+    return ~c;
   endfunction
 
   // ===========================================================================
@@ -324,6 +317,7 @@ module rv10k_eth100g_mac_pcs_dma #(
 
       qsfp28_tx_data_o        <= '0;
       qsfp28_tx_keep_o        <= '0;
+      qsfp28_tx_fcs_o         <= '0;
       qsfp28_tx_valid_o       <= 1'b0;
       qsfp28_tx_last_o        <= 1'b0;
 
@@ -428,7 +422,7 @@ module rv10k_eth100g_mac_pcs_dma #(
             magic        = qsfp28_rx_data_i[127:112];
             proto_ver    = qsfp28_rx_data_i[135:128];
             msg_type     = qsfp28_rx_data_i[143:136];
-            computed_crc = calc_frame_crc32(qsfp28_rx_data_i);
+            computed_crc = crc32_frame(qsfp28_rx_data_i);
             last_rx_crc32_q <= computed_crc;
 
             // Clause 91 RS(528,514) FEC syndrome telemetry when partial keep bits indicate symbol repair
@@ -439,7 +433,7 @@ module rv10k_eth100g_mac_pcs_dma #(
             if ((dst_mac == csr_mac_addr || dst_mac == 48'hFFFF_FFFF_FFFF) &&
                 eth_type == ETHERTYPE_X10K && magic == X10K_MAGIC &&
                 proto_ver == X10K_PROTO_VER && (msg_type >= 8'h01 && msg_type <= 8'h0B) &&
-                (qsfp28_rx_keep_i != 32'd0) && (computed_crc != 32'd0)) begin
+                (qsfp28_rx_keep_i != 32'd0) && (computed_crc == qsfp28_rx_fcs_i)) begin
               csr_rx_pkt_count     <= csr_rx_pkt_count + 32'd1;
               csr_dma_rx_ring_head <= csr_dma_rx_ring_head + 16'd1;
               if (csr_rx_fifo_occ <= 16'd65500) begin
@@ -568,6 +562,7 @@ module rv10k_eth100g_mac_pcs_dma #(
         ETH_TX_RSP: begin
           if (qsfp28_tx_ready_i || !qsfp28_tx_valid_o) begin
             logic [7:0] rsp_type;
+            logic [255:0] tx_frame;
             if (active_msg_q == X10K_PKT_DISCOVER_REQ)
               rsp_type = X10K_PKT_DISCOVER_RSP;
             else if (active_msg_q == X10K_PKT_DMA_READ || active_msg_q == X10K_PKT_CSR_READ)
@@ -579,7 +574,7 @@ module rv10k_eth100g_mac_pcs_dma #(
             else
               rsp_type = X10K_PKT_DMA_ACK;
 
-            qsfp28_tx_data_o <= {
+            tx_frame = {
               active_payload_q[47:0],
               active_target_addr_q,
               active_seq_q,
@@ -590,6 +585,8 @@ module rv10k_eth100g_mac_pcs_dma #(
               csr_mac_addr,
               active_src_mac_q
             };
+            qsfp28_tx_data_o     <= tx_frame;
+            qsfp28_tx_fcs_o      <= crc32_frame(tx_frame);
             qsfp28_tx_keep_o     <= 32'hFFFF_FFFF;
             qsfp28_tx_valid_o    <= 1'b1;
             qsfp28_tx_last_o     <= 1'b1;

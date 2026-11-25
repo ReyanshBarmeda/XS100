@@ -16,6 +16,23 @@ module tb_rv10k_eth100g_mac_pcs_dma;
   logic          rst_n;
 
   logic [255:0]  qsfp28_rx_data;
+  logic [31:0]   qsfp28_rx_fcs;
+  logic [31:0]   qsfp28_tx_fcs;
+  assign qsfp28_rx_fcs = eth_fcs32(qsfp28_rx_data);
+  // Reference FCS for the testbench: IEEE 802.3 CRC-32 (reflected 0xEDB88320) over the 32 frame bytes, byte 0 first.
+  function [31:0] eth_fcs32(input [255:0] frame);
+    reg [31:0] c;
+    integer fi, fk;
+    begin
+      c = 32'hFFFF_FFFF;
+      for (fi = 0; fi < 32; fi = fi + 1) begin
+        c = c ^ {24'd0, frame[fi*8 +: 8]};
+        for (fk = 0; fk < 8; fk = fk + 1) c = c[0] ? ((c >> 1) ^ 32'hEDB8_8320) : (c >> 1);
+      end
+      eth_fcs32 = ~c;
+    end
+  endfunction
+
   logic [31:0]   qsfp28_rx_keep;
   logic          qsfp28_rx_valid;
   logic          qsfp28_rx_last;
@@ -68,11 +85,13 @@ module tb_rv10k_eth100g_mac_pcs_dma;
     .rst_n                  (rst_n),
     .qsfp28_rx_data_i       (qsfp28_rx_data),
     .qsfp28_rx_keep_i       (qsfp28_rx_keep),
+    .qsfp28_rx_fcs_i        (qsfp28_rx_fcs),
     .qsfp28_rx_valid_i      (qsfp28_rx_valid),
     .qsfp28_rx_last_i       (qsfp28_rx_last),
     .qsfp28_rx_ready_o      (qsfp28_rx_ready),
     .qsfp28_tx_data_o       (qsfp28_tx_data),
     .qsfp28_tx_keep_o       (qsfp28_tx_keep),
+    .qsfp28_tx_fcs_o        (qsfp28_tx_fcs),
     .qsfp28_tx_valid_o      (qsfp28_tx_valid),
     .qsfp28_tx_last_o       (qsfp28_tx_last),
     .qsfp28_tx_ready_i      (qsfp28_tx_ready),

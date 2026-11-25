@@ -23,6 +23,24 @@ module tb_rv10k_eth100g_mac_pcs_dma_corrected;
   logic          rst_n;
 
   logic [255:0]  qsfp28_rx_data;
+  logic [31:0]   qsfp28_rx_fcs;
+  logic [31:0]   qsfp28_tx_fcs;
+  logic          fcs_corrupt = 1'b0;
+  assign qsfp28_rx_fcs = eth_fcs32(qsfp28_rx_data) ^ {31'd0, fcs_corrupt};
+  // Reference FCS for the testbench: IEEE 802.3 CRC-32 (reflected 0xEDB88320) over the 32 frame bytes, byte 0 first.
+  function [31:0] eth_fcs32(input [255:0] frame);
+    reg [31:0] c;
+    integer fi, fk;
+    begin
+      c = 32'hFFFF_FFFF;
+      for (fi = 0; fi < 32; fi = fi + 1) begin
+        c = c ^ {24'd0, frame[fi*8 +: 8]};
+        for (fk = 0; fk < 8; fk = fk + 1) c = c[0] ? ((c >> 1) ^ 32'hEDB8_8320) : (c >> 1);
+      end
+      eth_fcs32 = ~c;
+    end
+  endfunction
+
   logic [31:0]   qsfp28_rx_keep;
   logic          qsfp28_rx_valid;
   logic          qsfp28_rx_last;
@@ -75,11 +93,13 @@ module tb_rv10k_eth100g_mac_pcs_dma_corrected;
     .rst_n                  (rst_n),
     .qsfp28_rx_data_i       (qsfp28_rx_data),
     .qsfp28_rx_keep_i       (qsfp28_rx_keep),
+    .qsfp28_rx_fcs_i        (qsfp28_rx_fcs),
     .qsfp28_rx_valid_i      (qsfp28_rx_valid),
     .qsfp28_rx_last_i       (qsfp28_rx_last),
     .qsfp28_rx_ready_o      (qsfp28_rx_ready),
     .qsfp28_tx_data_o       (qsfp28_tx_data),
     .qsfp28_tx_keep_o       (qsfp28_tx_keep),
+    .qsfp28_tx_fcs_o        (qsfp28_tx_fcs),
     .qsfp28_tx_valid_o      (qsfp28_tx_valid),
     .qsfp28_tx_last_o       (qsfp28_tx_last),
     .qsfp28_tx_ready_i      (qsfp28_tx_ready),
@@ -359,6 +379,35 @@ module tb_rv10k_eth100g_mac_pcs_dma_corrected;
     @(posedge clk_eth_390m625);
     if (crc32_error_cnt !== 32'd1) begin
       $display("[TB_ETH100G] FAIL: crc32_error_cnt did not increment on invalid frame");
+      err_cnt++;
+    end
+
+    // 6b. FCS: known-answer check of the reference CRC (zlib.crc32 of bytes 0x00..0x1F = 0x91267e8a)
+    begin : fcs_kat
+      logic [255:0] kat;
+      for (int b = 0; b < 32; b++) kat[b*8 +: 8] = b[7:0];
+      if (eth_fcs32(kat) !== 32'h91267E8A) begin
+        $display("[TB_ETH100G] FAIL: reference CRC-32 known-answer mismatch: %h", eth_fcs32(kat));
+        err_cnt++;
+      end
+    end
+
+    // 6c. FCS: a frame with otherwise-valid fields but one wrong FCS bit must be rejected and counted
+    @(posedge clk_eth_390m625);
+    qsfp28_rx_data <= {
+      48'h0, 48'h0, 16'h000B, 8'h01, 8'h01, 16'h5831, 16'h88B5,
+      48'h00_1B_21_AA_BB_CC, 48'hFF_FF_FF_FF_FF_FF
+    };
+    fcs_corrupt     <= 1'b1;
+    qsfp28_rx_valid <= 1'b1;
+    qsfp28_rx_last  <= 1'b1;
+    @(posedge clk_eth_390m625);
+    qsfp28_rx_valid <= 1'b0;
+    qsfp28_rx_last  <= 1'b0;
+    fcs_corrupt     <= 1'b0;
+    @(posedge clk_eth_390m625);
+    if (crc32_error_cnt !== 32'd2) begin
+      $display("[TB_ETH100G] FAIL: bad-FCS frame not counted (crc32_error_cnt=%0d, expected 2)", crc32_error_cnt);
       err_cnt++;
     end
 
