@@ -22,10 +22,10 @@ jobs:
           sudo apt-get install -y kicad
           kicad-cli version
 
-      - name: "Run DRC on every board (informational, does not gate yet)"
+      - name: "DRC on the legacy single-node board (informational, does not gate)"
         run: |
           mkdir -p drc_reports
-          for f in pcb_cad/boards/*.kicad_pcb pcb_cad/rv10k_riscv_node.kicad_pcb; do
+          for f in pcb_cad/rv10k_riscv_node.kicad_pcb; do
             n=$(basename "$f" .kicad_pcb)
             echo "### $f"
             kicad-cli pcb drc --format json --severity-all --all-track-errors \
@@ -33,14 +33,20 @@ jobs:
             python3 sim_reports/kicad_drc_summary.py "drc_reports/$n.json"
           done
 
-      - name: "DRC on the new 800GbE board (zones refilled, detailed items)"
+      - name: "DRC on the 800GbE reference board and all 10 node boards (zones refilled, gates on errors)"
         run: |
           mkdir -p drc_reports
-          cp pcb_cad/xs100_eth800g/xs100_eth800g.kicad_pro drc_reports/
-          python3 sim_reports/kicad_refill.py pcb_cad/xs100_eth800g/xs100_eth800g.kicad_pcb drc_reports/xs100_eth800g.kicad_pcb || echo "[refill failed rc=$?]"
-          kicad-cli pcb drc --format json --severity-all --all-track-errors \
-            --output drc_reports/xs100_eth800g.json drc_reports/xs100_eth800g.kicad_pcb || echo "[kicad-cli rc=$?]"
-          python3 sim_reports/kicad_drc_summary.py drc_reports/xs100_eth800g.json 5 --fail-on-error
+          rc=0
+          for f in pcb_cad/xs100_eth800g/xs100_eth800g.kicad_pcb pcb_cad/xs100_node_boards/node_*/xs100_node_*.kicad_pcb; do
+            n=$(basename "$f" .kicad_pcb)
+            cp "${f%.kicad_pcb}.kicad_pro" drc_reports/
+            python3 sim_reports/kicad_refill.py "$f" "drc_reports/$n.kicad_pcb" || echo "[refill failed rc=$?]"
+            kicad-cli pcb drc --format json --severity-all --all-track-errors \
+              --output "drc_reports/$n.json" "drc_reports/$n.kicad_pcb" || echo "[kicad-cli rc=$?]"
+            echo "### $n"
+            python3 sim_reports/kicad_drc_summary.py "drc_reports/$n.json" 3 --fail-on-error || rc=1
+          done
+          exit $rc
 
       - name: Upload DRC reports
         if: always()
