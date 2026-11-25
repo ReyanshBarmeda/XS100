@@ -20,10 +20,6 @@ module tb_rv10k_10board_cluster;
   logic        clk_100m_p = 1'b0;
   logic        clk_100m_n = 1'b1;
   logic        perst_n    = 1'b0;
-  logic [15:0] host_rx_p [0:9];
-  logic [15:0] host_rx_n [0:9];
-  logic [15:0] host_tx_p [0:9];
-  logic [15:0] host_tx_n [0:9];
   logic [9:0]  node_thermtrip_n;
 
   always #5.0 begin
@@ -40,18 +36,10 @@ module tb_rv10k_10board_cluster;
     .master_refclk_100m_p(clk_100m_p),
     .master_refclk_100m_n(clk_100m_n),
     .cluster_perst_n     (perst_n),
-    .host_root_cxl_rx_p  (host_rx_p),
-    .host_root_cxl_rx_n  (host_rx_n),
-    .host_root_cxl_tx_p  (host_tx_p),
-    .host_root_cxl_tx_n  (host_tx_n),
     .node_thermtrip_n    (node_thermtrip_n)
   );
 
   initial begin
-    for (int i = 0; i < 10; i++) begin
-      host_rx_p[i] = 16'hA5A5 ^ i[15:0];
-      host_rx_n[i] = ~host_rx_p[i];
-    end
     perst_n = 1'b0;
     #25;
     perst_n = 1'b1;

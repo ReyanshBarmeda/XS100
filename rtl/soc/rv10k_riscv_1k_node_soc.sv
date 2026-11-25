@@ -35,11 +35,6 @@ module rv10k_riscv_1k_node_soc #(
   input  logic                  refclk_100m_n,
   input  logic                  perst_n,
   input  logic [3:0]            board_slot_id,
-  // Bottom Edge: Host PCIe 6.0 / CXL 3.0 x16 (retained on baseline boards)
-  input  logic [CXL_LANES-1:0]  host_cxl_rx_p,
-  input  logic [CXL_LANES-1:0]  host_cxl_rx_n,
-  output logic [CXL_LANES-1:0]  host_cxl_tx_p,
-  output logic [CXL_LANES-1:0]  host_cxl_tx_n,
   // Top Edge: GB300 Copper Cartridge Coherent Mesh
   input  logic [CXL_LANES-1:0]  mesh_cxl_rx_p,
   input  logic [CXL_LANES-1:0]  mesh_cxl_rx_n,
@@ -505,22 +500,6 @@ module rv10k_riscv_1k_node_soc #(
     .ecc_double_bit_fault    (ecc_ded)
   );
 
-  // Instantiate Bottom-Edge Host PCIe 6.0 / CXL 3.0 x16 PAM4 MAC
-  logic       cxl_link_up;
-  logic [7:0] cxl_fec_cnt;
-  rv10k_pcie6_pam4_phy_mac #(
-    .LANES(CXL_LANES)
-  ) u_pcie6_cxl_mac (
-    .clk_1ghz_flit       (refclk_100m_p),
-    .rst_n               (perst_n),
-    .rx_pam4_p           (host_cxl_rx_p),
-    .rx_pam4_n           (host_cxl_rx_n),
-    .tx_pam4_p           (host_cxl_tx_p),
-    .tx_pam4_n           (host_cxl_tx_n),
-    .link_up_64gts       (cxl_link_up),
-    .fec_corrected_cw_cnt(cxl_fec_cnt)
-  );
-
   // Instantiate Top-Edge GB300 Copper Cartridge 10-Board Coherent Mesh Router
   rv10k_gb300_copper_mesh_router u_copper_mesh_router (
     .clk              (refclk_100m_p),
@@ -627,5 +606,5 @@ module rv10k_riscv_1k_node_soc #(
 
   assign mesh_cxl_tx_p = copper_flit_out[15:0] ^ {6'd0, copper_tx_en};
   assign mesh_cxl_tx_n = ~mesh_cxl_tx_p;
-  assign thermtrip_n   = ~ecc_ded & cxl_link_up & eth_pcs_lock;
+  assign thermtrip_n   = ~ecc_ded & eth_pcs_lock;
 endmodule
