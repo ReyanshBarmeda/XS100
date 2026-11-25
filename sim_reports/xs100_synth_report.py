@@ -17,6 +17,8 @@ try:
             print("  ", line.strip())
 except OSError as e:
     print("   no stat file:", e)
+for m in re.finditer(r"(Longest topological path.*|Delay\s*=.*)", txt):
+    print("  ", m.group(0).strip()[:200])
 errs = [l for l in txt.splitlines() if "ERROR" in l]
 if errs:
     print("   yosys errors:", *errs[:5], sep="\n     ")

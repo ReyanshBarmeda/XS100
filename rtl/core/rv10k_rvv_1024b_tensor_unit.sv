@@ -18,28 +18,13 @@
 //              Repaired: Pipelined `rd_in -> rd_out` and masked/unmasked predication output.
 // =============================================================================
 `timescale 1ns / 1ps
-module rv10k_rvv_1024b_tensor_unit #(
-  parameter int VLEN = 1024
-) (
-  input  logic            clk,
-  input  logic            rst_n,
-  input  logic            vec_valid,
-  input  logic [4:0]      rd_in,
-  input  logic [2:0]      vec_funct3,
-  input  logic            vec_bf16,       // 1 = funct3 110 is BF16 dot2 -> FP32 accumulate
-  input  logic            vec_masked,     // 1 = apply v0.t predication mask
-  input  logic [31:0]     vec_lane_mask,  // v0.t predication mask (1 bit per SIMT lane)
-  input  logic [VLEN-1:0] vs1_val,
-  input  logic [VLEN-1:0] vs2_val,
-  input  logic [VLEN-1:0] vd_old_acc,
-  output logic [VLEN-1:0] vd_result,
-  output logic [4:0]      rd_out,
-  output logic [31:0]     pred_mask_out,
-  output logic            pred_mask_we,
-  output logic            vec_done,
-  output logic [15:0]     active_lane_count
+// One dot2 BF16 lane: FP32 = RNE(RNE(a_lo*b_lo + a_hi*b_hi) + acc). Separate module so it can be synthesised alone.
+module rv10k_bf16_dot2_lane (
+  input  logic [31:0] a,
+  input  logic [31:0] b,
+  input  logic [31:0] acc,
+  output logic [31:0] res
 );
-
   // ---------------------------------------------------------------------------
   // BF16 x BF16 -> FP32 (exact), FTZ
   // ---------------------------------------------------------------------------
@@ -152,15 +137,42 @@ module rv10k_rvv_1024b_tensor_unit #(
       else                                                       fp32_add = {sres, e[7:0], mant_r[22:0]};
     end
   endfunction
+  wire [31:0] p_lo  = bf16_mul(a[15:0],  b[15:0]);
+  wire [31:0] p_hi  = bf16_mul(a[31:16], b[31:16]);
+  wire [31:0] p_sum = fp32_add(p_lo, p_hi);
+  assign res = fp32_add(p_sum, acc);
+endmodule
+
+module rv10k_rvv_1024b_tensor_unit #(
+  parameter int VLEN = 1024
+) (
+  input  logic            clk,
+  input  logic            rst_n,
+  input  logic            vec_valid,
+  input  logic [4:0]      rd_in,
+  input  logic [2:0]      vec_funct3,
+  input  logic            vec_bf16,       // 1 = funct3 110 is BF16 dot2 -> FP32 accumulate
+  input  logic            vec_masked,     // 1 = apply v0.t predication mask
+  input  logic [31:0]     vec_lane_mask,  // v0.t predication mask (1 bit per SIMT lane)
+  input  logic [VLEN-1:0] vs1_val,
+  input  logic [VLEN-1:0] vs2_val,
+  input  logic [VLEN-1:0] vd_old_acc,
+  output logic [VLEN-1:0] vd_result,
+  output logic [4:0]      rd_out,
+  output logic [31:0]     pred_mask_out,
+  output logic            pred_mask_we,
+  output logic            vec_done,
+  output logic [15:0]     active_lane_count
+);
+
 
   logic [VLEN-1:0] bf16_res;
   genvar gl;
   generate
     for (gl = 0; gl < 32; gl = gl + 1) begin : gen_bf16_lane
-      wire [31:0] p_lo = bf16_mul(vs1_val[gl*32 +: 16],      vs2_val[gl*32 +: 16]);
-      wire [31:0] p_hi = bf16_mul(vs1_val[gl*32+16 +: 16],   vs2_val[gl*32+16 +: 16]);
-      wire [31:0] p_sum = fp32_add(p_lo, p_hi);
-      assign bf16_res[gl*32 +: 32] = fp32_add(p_sum, vd_old_acc[gl*32 +: 32]);
+      rv10k_bf16_dot2_lane u_lane (
+        .a(vs1_val[gl*32 +: 32]), .b(vs2_val[gl*32 +: 32]),
+        .acc(vd_old_acc[gl*32 +: 32]), .res(bf16_res[gl*32 +: 32]));
     end
   endgenerate
 
