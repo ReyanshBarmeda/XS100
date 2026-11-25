@@ -1,0 +1,66 @@
+name: XS100 Synthesis
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "xs100-*"
+    paths:
+      - "rtl/**"
+      - "sim_reports/xs100_synth_report.py"
+      - ".github/workflows/xs100-synth.yml"
+
+jobs:
+  synth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Yosys
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y yosys curl
+          yosys -V
+
+      - name: Fetch sky130_fd_sc_hd liberty (open 130 nm PDK, typical corner; used only to get real gate counts and relative delay)
+        run: |
+          curl -fsSL -o sky130.lib https://raw.githubusercontent.com/efabless/skywater-pdk-libs-sky130_fd_sc_hd/master/timing/sky130_fd_sc_hd__tt_025C_1v80.lib
+          ls -l sky130.lib
+
+      - name: "Synthesize tensor unit (informational, does not gate)"
+        continue-on-error: true
+        run: |
+          mkdir -p synth_reports
+          yosys -l synth_reports/tensor_unit.log -p "
+            read_verilog -sv rtl/core/rv10k_rvv_1024b_tensor_unit.sv
+            hierarchy -top rv10k_rvv_1024b_tensor_unit
+            synth -top rv10k_rvv_1024b_tensor_unit -flatten
+            dfflibmap -liberty sky130.lib
+            abc -liberty sky130.lib
+            opt_clean
+            tee -o synth_reports/tensor_unit_stat.txt stat -liberty sky130.lib
+          "
+          python3 sim_reports/xs100_synth_report.py synth_reports/tensor_unit.log synth_reports/tensor_unit_stat.txt tensor_unit
+
+      - name: "Synthesize one core (informational, does not gate)"
+        continue-on-error: true
+        run: |
+          mkdir -p synth_reports
+          yosys -l synth_reports/core.log -p "
+            read_verilog -sv rtl/include/rv10k_pkg.sv rtl/core/rv10k_riscv_alu_fpu.sv rtl/core/rv10k_rvv_1024b_tensor_unit.sv rtl/core/rv10k_l1_mesi_cache.sv rtl/core/rv10k_riscv_rvv_core.sv
+            hierarchy -top rv10k_riscv_rvv_core
+            synth -top rv10k_riscv_rvv_core -flatten
+            dfflibmap -liberty sky130.lib
+            abc -liberty sky130.lib
+            opt_clean
+            tee -o synth_reports/core_stat.txt stat -liberty sky130.lib
+          "
+          python3 sim_reports/xs100_synth_report.py synth_reports/core.log synth_reports/core_stat.txt core
+
+      - name: Upload synthesis reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synth-reports
+          path: synth_reports/
