@@ -131,7 +131,7 @@ SV_CORE_SRCS = SV_PKG_SRCS + [
     "rtl/core/rv10k_riscv_rvv_core.sv",
 ]
 SV_MEM_SRCS = ["rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv"]
-SV_CLUSTER_SRCS = SV_CORE_SRCS + ["rtl/cluster/rv10k_250core_tile_cluster.sv"]
+SV_CLUSTER_SRCS = SV_CORE_SRCS + ["rtl/cluster/rv10k_peer_store_snoop.sv", "rtl/cluster/rv10k_250core_tile_cluster.sv"]
 SV_ETH100G_SRCS = SV_PKG_SRCS + ["rtl/interconnect/rv10k_eth100g_mac_pcs_dma.sv"]
 SV_XS100_INT_SRCS = (
     SV_CLUSTER_SRCS

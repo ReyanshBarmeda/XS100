@@ -62,6 +62,9 @@ module rv10k_250core_tile_cluster #(
   logic [ACTIVE_CORES-1:0] core_rsp_valid;
   logic [ACTIVE_CORES-1:0] core_rsp_err;
   logic [ACTIVE_CORES-1:0] core_snoop_ack;
+  wire                     store_stall;
+  wire [ADDR_WIDTH-1:0]    snoop_bus_addr;
+  wire [ACTIVE_CORES-1:0]  core_snoop_valid;
   logic [ACTIVE_CORES-1:0] core_done;
   logic [ACTIVE_CORES-1:0] core_barrier;
   logic [ACTIVE_CORES-1:0] core_exc;
@@ -165,8 +168,8 @@ module rv10k_250core_tile_cluster #(
         .mem_rsp_rdata   (cluster_noc_rsp_rdata),
         .mem_rsp_valid   (core_rsp_valid[c]),
         .mem_rsp_err     (core_rsp_err[c]),
-        .snoop_inv_addr  (snoop_addr),
-        .snoop_inv_valid (snoop_valid),
+        .snoop_inv_addr  (snoop_bus_addr),
+        .snoop_inv_valid (core_snoop_valid[c]),
         .snoop_inv_ack   (core_snoop_ack[c]),
         .fpu_active_lanes(core_lanes[c])
       );
@@ -203,13 +206,27 @@ module rv10k_250core_tile_cluster #(
   genvar gi;
   generate
     for (gi = 0; gi < ACTIVE_CORES; gi++) begin : gen_core_rsp_demux
-      assign core_req_ready[gi] = grant_found && grant_core_onehot[gi] && cluster_noc_req_ready;
+      assign core_req_ready[gi] = grant_ok && grant_core_onehot[gi] && cluster_noc_req_ready;
       assign core_rsp_valid[gi] = cluster_noc_rsp_valid && rsp_core_onehot[gi];
       assign core_rsp_err[gi]   = cluster_noc_rsp_err   && rsp_core_onehot[gi];
     end
   endgenerate
 
-  assign cluster_noc_req_valid = grant_found;
+  // Peer-L1 invalidation on stores (write-through L1s): see rv10k_peer_store_snoop.
+  wire store_req   = grant_found && core_req_we[grant_idx];
+  rv10k_peer_store_snoop #(.N(ACTIVE_CORES), .ADDR_WIDTH(ADDR_WIDTH)) u_peer_snoop (
+    .ext_snoop_addr  (snoop_addr),
+    .ext_snoop_valid (snoop_valid),
+    .store_fire      (store_req && cluster_noc_req_ready),
+    .store_src_onehot(grant_core_onehot),
+    .store_addr      (core_req_addr[grant_idx]),
+    .store_stall     (store_stall),
+    .snoop_bus_addr  (snoop_bus_addr),
+    .core_snoop_valid(core_snoop_valid)
+  );
+  wire grant_ok = grant_found && !(store_req && store_stall);
+
+  assign cluster_noc_req_valid = grant_ok;
   assign cluster_noc_req_addr  = grant_found ? core_req_addr[grant_idx]  : '0;
   assign cluster_noc_req_we    = grant_found ? core_req_we[grant_idx]    : 1'b0;
   assign cluster_noc_req_id    = grant_found ? grant_idx                 : 8'd0;
@@ -221,7 +238,7 @@ module rv10k_250core_tile_cluster #(
       rr_ptr_q                 <= 8'd0;
       cluster_active_fpu_lanes <= 32'd0;
     end else begin
-      if (grant_found && cluster_noc_req_ready) begin
+      if (grant_ok && cluster_noc_req_ready) begin
         rr_ptr_q <= (grant_idx == 8'(ACTIVE_CORES - 1)) ? 8'd0 : (grant_idx + 8'd1);
       end
       cluster_active_fpu_lanes <= total_lanes_comb;
