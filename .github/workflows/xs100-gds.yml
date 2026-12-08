@@ -1,0 +1,49 @@
+name: XS100 GDS
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "xs100-gds*"
+
+jobs:
+  gds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract the BF16 dot2 lane from the RTL
+        run: |
+          mkdir -p asic_gds/build
+          awk '/^module rv10k_bf16_dot2_lane/{p=1} p{print} p && /^endmodule/{exit}' \
+            rtl/core/rv10k_rvv_1024b_tensor_unit.sv > asic_gds/build/rv10k_bf16_dot2_lane.sv
+          grep -q '^endmodule' asic_gds/build/rv10k_bf16_dot2_lane.sv
+
+      - name: Install LibreLane
+        run: pip install librelane
+
+      - name: RTL to GDS (sky130A)
+        run: librelane --docker-no-tty --dockerized --run-tag gds asic_gds/config.json
+
+      - name: Check GDS and print signoff metrics
+        run: |
+          test -s asic_gds/runs/gds/final/gds/rv10k_bf16_dot2_lane.gds
+          ls -l asic_gds/runs/gds/final/gds/
+          python3 - <<'PY'
+          import json
+          m = json.load(open("asic_gds/runs/gds/final/metrics.json"))
+          for k in sorted(m):
+              if any(s in k for s in ("drc", "lvs", "antenna", "area", "instance__count", "timing__setup__ws", "power__total")):
+                  print("METRIC", k, m[k])
+          PY
+
+      - name: Upload GDS and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xs100-bf16-lane-gds
+          path: |
+            asic_gds/runs/gds/final/gds/
+            asic_gds/runs/gds/final/render/
+            asic_gds/runs/gds/final/metrics.json

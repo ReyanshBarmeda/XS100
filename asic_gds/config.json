@@ -1,0 +1,9 @@
+{
+  "DESIGN_NAME": "rv10k_bf16_dot2_lane",
+  "VERILOG_FILES": ["dir::build/rv10k_bf16_dot2_lane.sv"],
+  "CLOCK_PORT": null,
+  "CLOCK_PERIOD": 100,
+  "FP_SIZING": "relative",
+  "FP_CORE_UTIL": 35,
+  "PL_TARGET_DENSITY_PCT": 45
+}
