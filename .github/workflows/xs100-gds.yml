@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - "xs100-gds*"
+      - "xs100-*gds*"
 
 jobs:
   gds:
@@ -13,29 +13,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Extract the BF16 dot2 lane from the RTL
-        run: |
-          mkdir -p asic_gds/build
-          awk '/^module rv10k_bf16_dot2_lane/{p=1} p{print} p && /^endmodule/{exit}' \
-            rtl/core/rv10k_rvv_1024b_tensor_unit.sv > asic_gds/build/rv10k_bf16_dot2_lane.sv
-          grep -q '^endmodule' asic_gds/build/rv10k_bf16_dot2_lane.sv
-
       - name: Install LibreLane
         run: pip install librelane
 
       - name: RTL to GDS (sky130A)
         run: librelane --docker-no-tty --dockerized --run-tag gds asic_gds/config.json
 
-      - name: Check GDS and print signoff metrics
+      - name: Check GDS and signoff metrics (fails on any timing, DRC, LVS or antenna violation)
         run: |
-          test -s asic_gds/runs/gds/final/gds/rv10k_bf16_dot2_lane.gds
+          test -s asic_gds/runs/gds/final/gds/rv10k_bf16_dot2_lane_pipe.gds
           ls -l asic_gds/runs/gds/final/gds/
           python3 - <<'PY'
-          import json
+          import json, sys
           m = json.load(open("asic_gds/runs/gds/final/metrics.json"))
           for k in sorted(m):
-              if any(s in k for s in ("drc", "lvs", "antenna", "area", "instance__count", "timing__setup__ws", "power__total")):
+              if any(s in k for s in ("drc", "lvs", "antenna", "area", "instance__count", "timing__setup__ws", "timing__hold__ws", "power__total")):
                   print("METRIC", k, m[k])
+          bad = []
+          def zero(k):
+              if m.get(k, None) not in (0, 0.0): bad.append(f"{k} = {m.get(k)}")
+          for k in ("klayout__drc_error__count", "magic__drc_error__count", "design__lvs_error__count",
+                    "design__lvs_unmatched_net__count", "design__lvs_unmatched_device__count",
+                    "antenna__violating__nets", "route__drc_errors"):
+              zero(k)
+          for k, v in m.items():
+              if (k.startswith("timing__setup__ws") or k.startswith("timing__hold__ws")) and v < 0:
+                  bad.append(f"{k} = {v}")
+          if bad:
+              print("SIGNOFF FAILED:", *bad, sep="\n  "); sys.exit(1)
+          print("SIGNOFF OK: DRC, LVS, antenna, setup and hold clean in every corner")
           PY
 
       - name: Upload GDS and reports

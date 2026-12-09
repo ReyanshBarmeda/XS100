@@ -197,6 +197,7 @@ TARGETS = [
     "tb_rv10k_hbm3e_36gb_ctrl_ecc",
     "tb_rv10k_cxl3_hdm_directory",
     "tb_rv10k_gb300_copper_mesh_router",
+    "tb_rv10k_bf16_dot2_lane_pipe",
 ]
 
 def get_topo_order(top_mod):
@@ -233,8 +234,8 @@ makefile_path = Path("Makefile")
 if makefile_path.exists():
     mk_txt = makefile_path.read_text()
     iv_lines = [line.strip() for line in mk_txt.splitlines() if line.strip().startswith("iverilog -g2012")]
-    if len(iv_lines) != 19:
-        errors.append(f"Makefile: expected 19 iverilog commands in iverilog-sim, found {len(iv_lines)}")
+    if len(iv_lines) != 20:
+        errors.append(f"Makefile: expected 20 iverilog commands in iverilog-sim, found {len(iv_lines)}")
     for line in iv_lines:
         m_iv = re.search(r"-s\s+(\w+)\s+(?:-P\S+\s+)*-o\s+(sim_reports/\w+\.vvp)\s+.*?&&\s+vvp\s+(\S+)", line)
         if not m_iv:

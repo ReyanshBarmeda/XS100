@@ -37,23 +37,12 @@ jobs:
             echo "testbenches failed: $(wc -l < failures.txt)"
           fi
 
-      - name: Verilator lint of small modules (informational, 3 min each)
-        shell: bash
-        continue-on-error: true
-        run: |
-          make -n verilator-lint | tail -n +2 | while IFS= read -r cmd; do
-            echo "### $cmd"
-            timeout 180 bash -c "$cmd" || echo "[lint failed or timed out]"
-          done 2>&1 | tee lint.log
-
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: xs100-sim-log
-          path: |
-            sim.log
-            lint.log
+          path: sim.log
 
       - name: Fail if any testbench failed
         if: always()
@@ -88,10 +77,16 @@ jobs:
       - name: Show Verilator version
         run: verilator --version
 
-      - name: Verilator testbenches (same 19 as iverilog)
+      - name: Verilator testbenches (same set as iverilog-sim)
         run: |
           python3 sim_reports/xs100_verilator_sim.py --jobs 3 --timeout 1500 --logdir verilator_logs \
             --makeflags "CXX=g++ LINK=g++ CFG_CXXFLAGS_STD=-std=c++20 CFG_CXXFLAGS_COROUTINES=-fcoroutines CFG_CXXFLAGS_PCH_I=-include"
+
+      - name: Verilator lint (style warnings reported, errors fail)
+        run: |
+          set -o pipefail
+          mkdir -p verilator_logs
+          make verilator-lint 2>&1 | tee verilator_logs/lint.log
 
       - name: Upload Verilator logs
         if: always()

@@ -113,11 +113,14 @@ iverilog-sim:
 	iverilog -g2012 -s tb_rv10k_hbm3e_36gb_ctrl_ecc -o sim_reports/tb_rv10k_hbm3e_36gb_ctrl_ecc.vvp rtl/memory/rv10k_hbm3e_36gb_ctrl_ecc.sv rtl/tb/tb_rv10k_hbm3e_36gb_ctrl_ecc.sv && vvp sim_reports/tb_rv10k_hbm3e_36gb_ctrl_ecc.vvp
 	iverilog -g2012 -s tb_rv10k_cxl3_hdm_directory -o sim_reports/tb_rv10k_cxl3_hdm_directory.vvp rtl/interconnect/rv10k_cxl3_hdm_directory.sv rtl/tb/tb_rv10k_cxl3_hdm_directory.sv && vvp sim_reports/tb_rv10k_cxl3_hdm_directory.vvp
 	iverilog -g2012 -s tb_rv10k_gb300_copper_mesh_router -o sim_reports/tb_rv10k_gb300_copper_mesh_router.vvp rtl/interconnect/rv10k_gb300_copper_mesh_router.sv rtl/tb/tb_rv10k_gb300_copper_mesh_router.sv && vvp sim_reports/tb_rv10k_gb300_copper_mesh_router.vvp
+	iverilog -g2012 -s tb_rv10k_bf16_dot2_lane_pipe -o sim_reports/tb_rv10k_bf16_dot2_lane_pipe.vvp rtl/core/rv10k_rvv_1024b_tensor_unit.sv rtl/core/rv10k_bf16_dot2_lane_pipe.sv rtl/tb/tb_rv10k_bf16_dot2_lane_pipe.sv && vvp sim_reports/tb_rv10k_bf16_dot2_lane_pipe.vvp
 
+# Lint reports style warnings without failing (-Wno-fatal); real errors still fail. The 10-board top is linted at
+# 1 cluster x 2 cores per board because the full 10x4x250 instance runs out of memory. Needs Verilator >= 5.03x.
 verilator-lint:
-	verilator --lint-only -Wall -Wno-DECLFILENAME --top-module rv10k_10board_cluster_top $(SV_TOP_10BOARD_SRCS)
-	verilator --lint-only -Wall -Wno-DECLFILENAME --top-module rv10k_eth100g_mac_pcs_dma $(SV_ETH100G_SRCS)
-	verilator --lint-only -Wall -Wno-DECLFILENAME --top-module x10000_gpu_cu $(SV_PKG_SRCS) \
+	verilator --lint-only -Wall -Wno-fatal -Wno-DECLFILENAME -GCLUSTERS_PER_BOARD=1 -GCORES_PER_CLUSTER=2 --top-module rv10k_10board_cluster_top $(SV_TOP_10BOARD_SRCS)
+	verilator --lint-only -Wall -Wno-fatal -Wno-DECLFILENAME --top-module rv10k_eth100g_mac_pcs_dma $(SV_ETH100G_SRCS)
+	verilator --lint-only -Wall -Wno-fatal -Wno-DECLFILENAME --top-module x10000_gpu_cu $(SV_PKG_SRCS) \
 		rtl/core/rv10k_riscv_alu_fpu.sv rtl/core/rv10k_rvv_1024b_tensor_unit.sv rtl/core/rv10k_l1_mesi_cache.sv rtl/core/x10000_gpu_cu.sv
 
 yosys-synth:
