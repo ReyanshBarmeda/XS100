@@ -51,7 +51,7 @@ module tb_rv10k_l1_mesi_cache;
     .snoop_inv_ack  (snoop_inv_ack)
   );
 
-  initial begin
+  always begin
     #2 rst_n = 1;
 
     // 1. Cold Read Miss with 2-cycle downstream mem_req_ready=0 backpressure
