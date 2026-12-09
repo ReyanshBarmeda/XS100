@@ -45,7 +45,7 @@ module tb_rv10k_rvv_1024b_tensor_unit;
     .active_lane_count(active_lane_count)
   );
 
-  initial begin
+  always begin
     for (int i = 0; i < 32; i++) begin
       vs1_val[i*32 +: 32] = 32'(i + 1);
       vs2_val[i*32 +: 32] = 32'(10);

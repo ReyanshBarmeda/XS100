@@ -33,7 +33,7 @@ module tb_rv10k_riscv_alu_fpu;
     .resp_valid   (resp_valid)
   );
 
-  initial begin
+  always begin
     repeat (3) @(posedge clk);
     rst_n = 1'b1;
     // Test 1: SRA (-64 >>> 4 == -4)

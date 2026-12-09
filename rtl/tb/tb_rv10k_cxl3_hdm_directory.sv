@@ -49,7 +49,7 @@ module tb_rv10k_cxl3_hdm_directory;
     .mesh_flit_valid        (mesh_flit_valid)
   );
 
-  initial begin
+  always begin
     repeat (3) @(posedge clk);
     rst_n = 1'b1;
     // Remote request to Node 2 (2 * 100 GiB = 0x32_0000_0000 + 0x400)

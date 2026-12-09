@@ -65,7 +65,7 @@ module tb_rv10k_hbm3e_36gb_ctrl_ecc;
     end
   endtask
 
-  initial begin
+  always begin
     errs = 0;
     for (w = 0; w < 16; w = w + 1) golden[w*64 +: 64] = 64'h9E37_79B9_7F4A_7C15 * (w + 1);
     repeat (3) @(posedge clk);

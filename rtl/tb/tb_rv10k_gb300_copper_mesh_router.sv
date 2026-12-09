@@ -35,7 +35,7 @@ module tb_rv10k_gb300_copper_mesh_router;
     .flit_wdata_out   (flit_wdata_out)
   );
 
-  initial begin
+  always begin
     repeat (3) @(posedge clk);
     rst_n = 1'b1;
     @(posedge clk);

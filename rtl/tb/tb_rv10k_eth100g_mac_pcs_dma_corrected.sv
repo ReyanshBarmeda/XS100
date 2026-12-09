@@ -143,7 +143,7 @@ module tb_rv10k_eth100g_mac_pcs_dma_corrected;
   logic [511:0] sim_hbm_line;
   int           err_cnt = 0;
 
-  initial begin
+  always begin
     rst_n           = 1'b0;
     qsfp28_rx_data  = '0;
     qsfp28_rx_keep  = '0;

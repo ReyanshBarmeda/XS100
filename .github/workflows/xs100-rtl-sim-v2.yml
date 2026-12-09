@@ -63,3 +63,39 @@ jobs:
             echo "One or more testbenches failed or timed out; see sim.log"
             exit 1
           fi
+
+  verilator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ make
+
+      # Ubuntu's verilator (5.020) rejects default values on module inputs, which this RTL uses. The PyPI wheel
+      # is a recent Verilator; its makefile has RHEL paths baked in, so the compiler settings are overridden below.
+      - name: Install a recent Verilator
+        run: |
+          python3 -m venv "$HOME/vl"
+          "$HOME/vl/bin/pip" install verilator==5.48.0
+          VROOT=$("$HOME/vl/bin/python" -c 'import os, verilator; print(os.path.dirname(verilator.__file__))')
+          echo "VERILATOR_ROOT=$VROOT" >> "$GITHUB_ENV"
+          echo "$VROOT/bin" >> "$GITHUB_PATH"
+
+      - name: Show Verilator version
+        run: verilator --version
+
+      - name: Verilator testbenches (same 19 as iverilog)
+        run: |
+          python3 sim_reports/xs100_verilator_sim.py --jobs 3 --timeout 1500 --logdir verilator_logs \
+            --makeflags "CXX=g++ LINK=g++ CFG_CXXFLAGS_STD=-std=c++20 CFG_CXXFLAGS_COROUTINES=-fcoroutines CFG_CXXFLAGS_PCH_I=-include"
+
+      - name: Upload Verilator logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xs100-verilator-log
+          path: verilator_logs/
